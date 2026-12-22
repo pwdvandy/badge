@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, EllipseCurve, Euler, ExtrudeGeometry, LatheGeometry,
-  MeshMatcapMaterial, Path, Quaternion, Shape, ShapeGeometry, TubeGeometry, Vector2, Vector3,
+  Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, ShapeGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import {
-  BallCollider, CuboidCollider, Physics, RigidBody,
-  useBeforePhysicsStep, useRevoluteJoint, useRopeJoint, useSphericalJoint,
+  CuboidCollider, Physics, RigidBody,
+  useBeforePhysicsStep, useRevoluteJoint, useRopeJoint,
 } from '@react-three/rapier'
 import { ACCENT, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
+import { createStrap, moveStrap } from './strap.js'
 
 const textures = await makeTextures()
-const metal = new MeshMatcapMaterial({ matcap: textures.chrome })
+// Polished nickel. It reflects a studio of its own, because the card's lights are too dark and thin for metal.
+const nickel = { color: '#e9e6e1', metalness: 1, roughness: 0.34, envMap: textures.studio, envMapIntensity: 1.65, roughnessMap: textures.wear }
+const metal = new MeshStandardMaterial(nickel)
 // A plain round part looks still while it turns, so the clasp's collar has lighter and darker sides that turn with it.
-const turningMetal = new MeshMatcapMaterial({ matcap: textures.chrome, map: textures.sides })
-turningMetal.color.setScalar(1.25) // the map only darkens, so lift the whole part back to the clasp's tone
+const turningMetal = new MeshStandardMaterial({ ...nickel, map: textures.sides })
+turningMetal.color.multiplyScalar(1.2) // the map only darkens, so lift the whole part back to the clasp's tone
+// Three.js adds the scene's flat ambient light to metal too, which turns its dark reflections grey.
+for (const m of [metal, turningMetal]) {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.0);\n#include <lights_fragment_maps>')
+  }
+}
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const DEPTH = 0.045
@@ -25,7 +34,7 @@ const HOLE_Y = CARD_H / 2 - 0.17
 const HOLE_R = 0.09
 const STRAP_W = 0.32
 const STRAP_STEPS = 48
-const SEGMENT = 0.8 // strap length between joints
+const LENGTH = 2.4 // from the strap's hidden top end down to the joint
 const JOINT = 0.068 // from the ring's lowest point down to the gap between the two collars, where it all pivots
 const DROP = 0.555 // from that gap down to where the card rests in the hook
 const RING_TOP = 0.25 // height of the ring's straight bar above its lowest point
@@ -33,10 +42,14 @@ const FOLD_H = 0.27 // length of the sewn strap end
 const FOLD = FOLD_H - 0.06 // from the ring's bar up to where the plain strap starts
 const HOLE_TOP = HOLE_Y + HOLE_R
 const HOOK = HOLE_TOP + DROP // the joint, from the card's centre
-const REACH = SEGMENT * 3 + DROP - 0.03 // how far the card's hole can be dragged from the anchor
+const REACH = LENGTH + DROP - 0.03 // how far the card's hole can be dragged from the anchor
+const NECK = JOINT + RING_TOP + FOLD // from the joint up to where the plain strap starts
+const STRAP_LENGTH = LENGTH - NECK
+const SLACK = 1.01 // the drawn strap is this much longer than the rope, so it can curve a little in a swing
 const UP = new Vector3(0, 1, 0)
 const TAP_PX = 8
 const GRAVITY = 40
+const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
 const LIFT = 3.4 // how far above its resting place everything starts, enough to hide the card
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
@@ -207,7 +220,7 @@ function strapGeometry() {
   const n = STRAP_STEPS + 1
   const g = new BufferGeometry()
   g.setAttribute('position', new BufferAttribute(new Float32Array(n * 6), 3))
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 6).map((_, i) => (i % 3 === 2 ? 1 : 0)), 3))
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 6), 3))
   g.setAttribute('uv', new BufferAttribute(new Float32Array(n * 4), 2))
   const index = []
   for (let i = 0; i < STRAP_STEPS; i++) index.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2)
@@ -221,9 +234,9 @@ function openLink(url) {
 }
 
 function Badge() {
-  const anchor = useRef(), j1 = useRef(), j2 = useRef(), j3 = useRef(), card = useRef(), link4 = useRef()
+  const anchor = useRef(), card = useRef(), clasp = useRef()
   // Drawn objects. Unlike the bodies, these are interpolated between physics steps.
-  const a0 = useRef(), a1 = useRef(), a2 = useRef(), hookEnd = useRef()
+  const top = useRef(), hookEnd = useRef()
   const ringEnd = useRef(), strapEnd = useRef(), cardView = useRef(), shadow = useRef()
   const [grab, setGrab] = useState(null) // grabbed point in the card's own space while dragging
   const press = useRef(null)
@@ -233,45 +246,54 @@ function Badge() {
   const fall = useRef(0) // speed of the strap's top end on its way back down
   const geo = useMemo(cardGeometry, [])
   const strapGeo = useMemo(strapGeometry, [])
+  const strap = useMemo(() => createStrap(STRAP_LENGTH * SLACK), [])
   const { height } = useThree((s) => s.viewport)
   const gl = useThree((s) => s.gl)
 
   const anchorY = height / 2 + 1.15
   const [startY] = useState(anchorY) // the bodies' first position must not change when the window resizes
 
-  const curve = useMemo(() => {
-    const c = new CatmullRomCurve3([new Vector3(), new Vector3(), new Vector3(), new Vector3()])
-    c.curveType = 'centripetal'
-    return c
-  }, [])
+  const curve = useMemo(() => new CatmullRomCurve3(strap.points), [strap])
+  const widths = useMemo(() => new CatmullRomCurve3(strap.wide), [strap])
+  // What the strap has to stay in front of, padded by half its width
+  const boxes = useMemo(() => [
+    { x: CARD_W / 2 + STRAP_W / 2, y0: -CARD_H / 2, y1: CARD_H / 2 + 0.05, z: DEPTH / 2 + 0.03 },
+    { x: 0.2 + STRAP_W / 2, y0: -DROP, y1: NECK, z: 0.16, clasp: true },
+  ].map((box) => ({ ...box, inverse: new Matrix4() })), [])
   const tmp = useMemo(() => ({
     v: new Vector3(), end: new Vector3(), hook: new Vector3(), axis: new Vector3(), fold: new Vector3(), prev: new Vector3(), tan: new Vector3(),
+    start: new Vector3(), side: new Vector3(), wide: new Vector3(),
     q: new Quaternion(), turn: new Quaternion(), euler: new Euler(),
-    soft: [], // smoothed positions of the middle strap joints
   }), [])
 
-  useRopeJoint(anchor, j1, [[0, 0, 0], [0, 0, 0], SEGMENT])
-  useRopeJoint(j1, j2, [[0, 0, 0], [0, 0, 0], SEGMENT])
-  useRopeJoint(j2, j3, [[0, 0, 0], [0, 0, 0], SEGMENT])
-  useSphericalJoint(j3, link4, [[0, 0, 0], [0, 0, 0]])
+  // One rope holds the card. The strap that is drawn is simulated on its own, between the rope's two ends.
+  useRopeJoint(anchor, clasp, [[0, 0, 0], [0, NECK, 0], STRAP_LENGTH])
   // The card rocks on the clasp but always turns with it, so the hook never cuts through the card.
-  const hinge = useRevoluteJoint(link4, card, [[0, -DROP, 0], [0, HOLE_TOP, 0], [0, 0, 1]])
+  const hinge = useRevoluteJoint(clasp, card, [[0, -DROP, 0], [0, HOLE_TOP, 0], [0, 0, 1]])
   useEffect(() => {
     hinge.current.setLimits(-0.5, 0.5) // Rapier ignores limits passed when the joint is created
   }, [hinge])
 
   useBeforePhysicsStep(() => {
-    if (!anchor.current || !card.current) return
+    if (!anchor.current || !card.current || !clasp.current) return
+    // Friction where the hook holds the card. Without it the light clasp rattles between the two after a drop.
+    clasp.current.setAngvel(tmp.v.copy(clasp.current.angvel()).lerp(card.current.angvel(), HOOK_FRICTION), true)
     // Raise the strap's hidden top end when the card is lifted. A slack strap would fold down through the clasp and card.
-    const end = tmp.end.set(0, HOLE_TOP, 0).applyQuaternion(tmp.turn.copy(card.current.rotation())).add(card.current.translation())
+    // While dragged, look at where the card is about to be. A frame late, the strap would stretch on fast moves.
+    const centre = grab ? card.current.nextTranslation() : card.current.translation()
+    const turn = tmp.turn.copy(grab ? card.current.nextRotation() : card.current.rotation())
+    const end = tmp.end.set(0, HOLE_TOP, 0).applyQuaternion(turn).add(centre)
     const taut = end.y + Math.sqrt(Math.max(0, (REACH + 0.025) ** 2 - end.x ** 2 - end.z ** 2))
     const y = anchor.current.translation().y
     // Once the card is let go and no longer rising, the top end falls freely too.
     // If it only followed the card down, the taut strap would lower the card slowly.
     // Before the first touch it only falls, because the opening swing starts slack on purpose.
-    const rising = grab || (touched.current && card.current.linvel().y > 1)
+    const climb = card.current.linvel().y
+    const rising = grab || (touched.current && climb > 1)
     fall.current = rising ? 0 : Math.min(MAX_SPEED, fall.current + GRAVITY / 60)
-    const lifted = rising ? taut : y - fall.current / 60
+    // It must not fall faster than the card, or the strap goes slack and snaps tight at the bottom.
+    const level = touched.current ? taut + climb / 60 - 0.01 : -Infinity
+    const lifted = rising ? taut : Math.max(y - fall.current / 60, Math.min(y, level))
     const target = Math.max(anchorY, lifted)
     anchor.current.setNextKinematicTranslation({ x: 0, y: target < y ? target : y + (target - y) * 0.25, z: 0 })
     if (grab) return
@@ -311,16 +333,8 @@ function Badge() {
 
   useFrame((_, delta) => {
     if (!card.current) return
-    const { v, hook, axis, fold, prev, tan, q, soft } = tmp
-    const p = curve.points
-    // The middle joints jitter when the card is pulled hard, so the strap follows them with a little lag.
-    ;[a2, a1].forEach((ref, i) => {
-      ref.current.getWorldPosition(v)
-      soft[i] ??= v.clone()
-      const gap = Math.max(0.1, Math.min(1, soft[i].distanceTo(v)))
-      p[i + 1].copy(soft[i].lerp(v, Math.min(1, delta * (10 + 40 * gap))))
-    })
-    a0.current.getWorldPosition(p[3])
+    const { v, end: topEnd, start, side, wide, axis, fold, prev, tan, q } = tmp
+    top.current.getWorldPosition(topEnd)
 
     const ring = ringEnd.current
     hookEnd.current.getWorldPosition(ring.position)
@@ -329,37 +343,46 @@ function Badge() {
     axis.copy(UP).applyQuaternion(hookEnd.current.getWorldQuaternion(q))
     ring.quaternion.setFromUnitVectors(UP, axis)
     // The fabric tilts on the ring's bar to follow the strap. Easing it stops a slack strap snapping it around.
-    p[0].copy(ring.position).addScaledVector(axis, JOINT + RING_TOP)
+    start.copy(ring.position).addScaledVector(axis, JOINT + RING_TOP)
     const roll = Math.atan2(-axis.x, axis.y)
-    const bend = Math.atan2(p[0].x - p[1].x, p[1].y - p[0].y) - roll
+    const bend = Math.atan2(start.x - strap.points[4].x, strap.points[4].y - start.y) - roll
     const tilt = Math.max(-0.35, Math.min(0.35, Math.atan2(Math.sin(bend), Math.cos(bend))))
     const end = strapEnd.current.rotation
     end.z += (tilt - end.z) * (1 - Math.exp(-18 * delta))
     fold.set(-Math.sin(roll + end.z), Math.cos(roll + end.z), 0)
-    p[0].addScaledVector(fold, FOLD)
+    start.addScaledVector(fold, FOLD)
+    side.set(fold.y, -fold.x, 0)
+    ring.updateMatrixWorld()
+    cardView.current.updateWorldMatrix(true, false)
+    ;[cardView.current, ring].forEach((o, i) => {
+      boxes[i].matrix = o.matrixWorld
+      boxes[i].inverse.copy(o.matrixWorld).invert()
+    })
+    if (delta > 0) moveStrap(strap, Math.min(delta, 1 / 30), start, fold, side, topEnd, boxes)
 
-    // Flat ribbon that always faces the viewer. The clasp swivels, so spinning the card never twists it.
-    const { position, uv } = strapGeo.attributes
+    // The clasp swivels, so spinning the card never twists the strap
+    const { position, normal, uv } = strapGeo.attributes
     let length = 0
     for (let i = 0; i <= STRAP_STEPS; i++) {
       const t = i / STRAP_STEPS
       curve.getPoint(t, v)
       curve.getTangent(t, tan)
-      // Leave the sewn end square to it, whatever way the slack strap then bends
-      if (t < 0.12) tan.lerp(fold, 1 - t / 0.12)
+      widths.getPoint(t, wide)
+      wide.addScaledVector(tan, -wide.dot(tan)).normalize()
       if (i) length += v.distanceTo(prev)
       prev.copy(v)
-      const k = STRAP_W / 2 / (Math.hypot(tan.x, tan.y) || 1)
-      const sx = tan.y * k
-      const sy = -tan.x * k
-      position.setXYZ(2 * i, v.x - sx, v.y - sy, v.z)
-      position.setXYZ(2 * i + 1, v.x + sx, v.y + sy, v.z)
+      tan.crossVectors(wide, tan)
+      wide.multiplyScalar(STRAP_W / 2)
+      position.setXYZ(2 * i, v.x - wide.x, v.y - wide.y, v.z - wide.z)
+      position.setXYZ(2 * i + 1, v.x + wide.x, v.y + wide.y, v.z + wide.z)
+      normal.setXYZ(2 * i, tan.x, tan.y, tan.z)
+      normal.setXYZ(2 * i + 1, tan.x, tan.y, tan.z)
       // Texture follows real length (it is 4 times as long as wide), so the print never stretches.
       const u = -length / (STRAP_W * 4)
       uv.setXY(2 * i, u, 0)
       uv.setXY(2 * i + 1, u, 1)
     }
-    position.needsUpdate = uv.needsUpdate = true
+    position.needsUpdate = normal.needsUpdate = uv.needsUpdate = true
 
     // Soft shadow on the wall behind the card, far enough back that a turning card never pokes through it
     cardView.current.getWorldPosition(v)
@@ -420,9 +443,8 @@ function Badge() {
   }
 
   // Normal start: dropped in from above, off to one side, tilted and half turned. Reduced motion: already hanging.
-  const top = calm ? startY : startY + LIFT
-  const at = (i) => (calm ? [0, top - i * SEGMENT, 0] : [i * 0.35, top - i * 0.3, 0])
-  const [hx, hy] = at(3)
+  const startTop = calm ? startY : startY + LIFT
+  const [hx, hy] = calm ? [0, startTop - LENGTH] : [1.05, startTop - 0.9]
   // Turned around its own axis first, then tilted, so it swings side to side and not into the wall behind it.
   // Made once, because a new object on every render would snap the card back to this pose each time it is picked up.
   const [pose] = useState(() => (calm ? new Quaternion() : new Quaternion().setFromEuler(new Euler(0, -2.7, 0.3, 'ZYX'))))
@@ -431,15 +453,9 @@ function Badge() {
 
   return (
     <>
-      <RigidBody ref={anchor} type="kinematicPosition" colliders={false} position={[0, top, 0]}>
-        <group ref={a0} />
+      <RigidBody ref={anchor} type="kinematicPosition" colliders={false} position={[0, startTop, 0]}>
+        <group ref={top} />
       </RigidBody>
-      {[j1, j2, j3].map((ref, i) => (
-        <RigidBody key={i} ref={ref} {...link} position={at(i + 1)}>
-          <BallCollider args={[0.1]} density={25} sensor />
-          <group ref={[a1, a2, null][i]} />
-        </RigidBody>
-      ))}
       <RigidBody
         ref={card}
         {...link}
@@ -482,7 +498,7 @@ function Badge() {
         </group>
       </RigidBody>
 
-      <RigidBody ref={link4} {...link} position={[hx, hy, 0]} quaternion={pose}>
+      <RigidBody ref={clasp} {...link} position={[hx, hy, 0]} quaternion={pose}>
         <CuboidCollider args={[0.1, DROP / 2, 0.08]} position={[0, -DROP / 2, 0]} density={12} sensor />
         <group ref={hookEnd} />
         {/* Turned side on so the hook can pass through the hole */}

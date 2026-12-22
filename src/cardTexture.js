@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace, RepeatWrapping } from 'three'
+import { CanvasTexture, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 import { profile } from './profile.js'
 
 export const ACCENT = '#D0FE1D'
@@ -248,22 +248,61 @@ function drawFold() {
   return toTexture(c)
 }
 
-// Chrome as a lookup by surface direction, so the metal keeps deep blacks and hard highlights
-// whatever the card's lights are doing.
-function drawChrome() {
-  const [c, g] = canvas(512, 512)
-  const bands = (x1, y1, stops, alpha) => {
-    const grad = g.createLinearGradient(0, 0, x1, y1)
-    stops.forEach(([p, v]) => grad.addColorStop(p, `rgb(${v} ${v + 2} ${v + 5})`))
-    g.globalAlpha = alpha
+// The room the metal reflects, as a 360 degree panorama: a dark studio with tall softboxes.
+// The viewer is at 0.75 across, the wall behind the card at 0.25, right at 0.5 and left at 0 or 1.
+function drawStudio() {
+  const [w, h] = [1024, 512]
+  const [c, g] = canvas(w, h)
+  const fill = (x, y, stops) => {
+    const grad = g.createLinearGradient(0, 0, x, y)
+    stops.forEach(([p, color]) => grad.addColorStop(p, color))
     g.fillStyle = grad
+    g.fillRect(0, 0, w, h)
+  }
+  // Around the room. Both ends are the same, so the seam doesn't show.
+  fill(w, 0, [
+    [0, '#8f969a'], [0.1, '#4a4f53'], [0.17, '#b9bfc3'], [0.33, '#b9bfc3'], [0.4, '#1d2022'], [0.47, '#80878c'], [0.55, '#a3a9ad'],
+    [0.59, '#ffffff'], [0.66, '#ffffff'], [0.69, '#3c4043'], [0.75, '#141618'], [0.82, '#2c3033'], [0.86, '#e8ecee'], [0.92, '#d5dadd'], [1, '#8f969a'],
+  ])
+  // Bright ceiling, a horizon and a dark floor that lifts again right below
+  fill(0, h, [
+    [0, 'rgb(255 255 255 / 0.95)'], [0.2, 'rgb(255 255 255 / 0.5)'], [0.38, 'rgb(255 255 255 / 0)'], [0.52, 'rgb(12 13 15 / 0.05)'],
+    [0.6, 'rgb(12 13 15 / 0.55)'], [0.8, 'rgb(12 13 15 / 0.45)'], [1, 'rgb(150 156 160 / 0.6)'],
+  ])
+  const t = toTexture(c)
+  t.mapping = EquirectangularReflectionMapping
+  return t
+}
+
+// Handling marks: cloudy patches and hairlines that change how sharply the metal reflects.
+function drawWear() {
+  const [c, g] = canvas(512, 512)
+  g.fillStyle = 'rgb(0 140 0)' // only green is read as roughness
+  g.fillRect(0, 0, 512, 512)
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 90; i++) {
+    const [x, y, r] = [random() * 512, random() * 512, 20 + random() * 70]
+    const cloud = g.createRadialGradient(x, y, 0, x, y, r)
+    const green = random() < 0.5 ? 255 : 70
+    cloud.addColorStop(0, `rgb(0 ${green} 0 / 0.22)`)
+    cloud.addColorStop(1, `rgb(0 ${green} 0 / 0)`)
+    g.fillStyle = cloud
     g.fillRect(0, 0, 512, 512)
   }
-  // Wide, soft bands only: narrow ones turn into stripes on small curves. Flat faces sit about 0.15 in
-  // from either side, and both sides are equally bright there, so every part reads as the same metal.
-  bands(512, 0, [[0, 34], [0.07, 84], [0.16, 158], [0.25, 176], [0.35, 236], [0.43, 226], [0.54, 112], [0.64, 78], [0.75, 128], [0.84, 160], [0.93, 92], [1, 30]], 1)
-  bands(0, 512, [[0, 255], [0.2, 232], [0.4, 172], [0.54, 122], [0.7, 58], [0.86, 62], [1, 110]], 0.38)
-  return toTexture(c)
+  for (let i = 0; i < 260; i++) {
+    const [x, y, a, l] = [random() * 512, random() * 512, random() * Math.PI, 15 + random() * 60]
+    g.strokeStyle = `rgb(0 255 0 / ${0.06 + random() * 0.16})`
+    g.beginPath()
+    g.moveTo(x, y)
+    g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l)
+    g.stroke()
+  }
+  const t = toTexture(c)
+  t.colorSpace = NoColorSpace
+  t.wrapS = t.wrapT = RepeatWrapping
+  t.repeat.set(3, 3)
+  return t
 }
 
 // Soft light and dark sides for a round part. Goes once around it, starting at the front.
@@ -309,7 +348,8 @@ export async function makeTextures() {
     back: drawBack(logo),
     strap: drawStrap(logo),
     fold: drawFold(),
-    chrome: drawChrome(),
+    studio: drawStudio(),
+    wear: drawWear(),
     sides: drawSides(),
     shadow: drawShadow(),
   }

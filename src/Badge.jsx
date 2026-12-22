@@ -37,6 +37,7 @@ const REACH = SEGMENT * 3 + DROP - 0.03 // how far the card's hole can be dragge
 const UP = new Vector3(0, 1, 0)
 const TAP_PX = 8
 const GRAVITY = 40
+const LIFT = 3.4 // how far above its resting place everything starts, enough to hide the card
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
 function roundedRect(w, h, r) {
@@ -266,11 +267,11 @@ function Badge() {
     const y = anchor.current.translation().y
     // Once the card is let go and no longer rising, the top end falls freely too.
     // If it only followed the card down, the taut strap would lower the card slowly.
-    const rising = grab || card.current.linvel().y > 1
+    // Before the first touch it only falls, because the opening swing starts slack on purpose.
+    const rising = grab || (touched.current && card.current.linvel().y > 1)
     fall.current = rising ? 0 : Math.min(MAX_SPEED, fall.current + GRAVITY / 60)
     const lifted = rising ? taut : y - fall.current / 60
-    // Until the first touch the top end stays put, because the opening swing starts slack on purpose.
-    const target = touched.current ? Math.max(anchorY, lifted) : anchorY
+    const target = Math.max(anchorY, lifted)
     anchor.current.setNextKinematicTranslation({ x: 0, y: target < y ? target : y + (target - y) * 0.25, z: 0 })
     if (grab) return
     // The strap's top end follows the card up, so it can't stop a hard throw.
@@ -354,13 +355,17 @@ function Badge() {
     }
     position.needsUpdate = uv.needsUpdate = true
 
-    // Soft shadow on the wall behind the card
+    // Soft shadow on the wall behind the card, far enough back that a turning card never pokes through it
     cardView.current.getWorldPosition(v)
     cardView.current.getWorldQuaternion(q)
-    shadow.current.position.set(v.x + 0.12, v.y - 0.28, -0.9)
+    shadow.current.position.set(v.x + 0.12, v.y - 0.28, -1.2)
     shadow.current.rotation.z = 2 * Math.atan2(q.z * q.w - q.x * q.y, q.w * q.w + q.y * q.y)
     tan.set(1, 0, 0).applyQuaternion(q)
-    shadow.current.scale.x = Math.max(0.12, Math.hypot(tan.x, tan.y))
+    // As the card turns away its shadow narrows, but the blur doesn't, so it fades instead of becoming a hard dark bar.
+    // 0.38 is the blur's share of the full shadow's width.
+    const facing = Math.max(0.12, Math.hypot(tan.x, tan.y))
+    shadow.current.scale.x = Math.hypot(0.925 * facing, 0.38)
+    shadow.current.material.opacity = facing / shadow.current.scale.x
   })
 
   const cursor = (c) => { gl.domElement.style.cursor = c }
@@ -397,14 +402,19 @@ function Badge() {
     setTimeout(() => card.current?.setAngvel({ x: 0, y: 5, z: 0 }, true), 50)
   }
 
-  // Normal start: strap thrown out sideways so it swings in. Reduced motion: already hanging.
-  const at = (i) => (calm ? [0, startY - i * SEGMENT, 0] : [i * 0.5, startY - i * 0.3, 0])
+  // Normal start: dropped in from above, off to one side, tilted and half turned. Reduced motion: already hanging.
+  const top = calm ? startY : startY + LIFT
+  const at = (i) => (calm ? [0, top - i * SEGMENT, 0] : [i * 0.35, top - i * 0.3, 0])
   const [hx, hy] = at(3)
+  // Turned around its own axis first, then tilted, so it swings side to side and not into the wall behind it.
+  // Made once, because a new object on every render would snap the card back to this pose each time it is pressed.
+  const [pose] = useState(() => (calm ? new Quaternion() : new Quaternion().setFromEuler(new Euler(0, -2.7, 0.3, 'ZYX'))))
+  const [cx, cy, cz] = new Vector3(0, -HOOK, 0).applyQuaternion(pose)
   const link = { colliders: false, canSleep: false, linearDamping: 2, angularDamping: 4 }
 
   return (
     <>
-      <RigidBody ref={anchor} type="kinematicPosition" colliders={false} position={[0, startY, 0]}>
+      <RigidBody ref={anchor} type="kinematicPosition" colliders={false} position={[0, top, 0]}>
         <group ref={a0} />
       </RigidBody>
       {[j1, j2, j3].map((ref, i) => (
@@ -419,7 +429,8 @@ function Badge() {
         linearDamping={0.6}
         angularDamping={2}
         type={grab ? 'kinematicPosition' : 'dynamic'}
-        position={[hx, hy - HOOK, 0]}
+        position={[hx + cx, hy + cy, cz]}
+        quaternion={pose}
       >
         <CuboidCollider args={[CARD_W / 2, CARD_H / 2, DEPTH / 2]} sensor />
         <group
@@ -453,7 +464,7 @@ function Badge() {
         </group>
       </RigidBody>
 
-      <RigidBody ref={link4} {...link} position={[hx, hy, 0]}>
+      <RigidBody ref={link4} {...link} position={[hx, hy, 0]} quaternion={pose}>
         <CuboidCollider args={[0.1, DROP / 2, 0.08]} position={[0, -DROP / 2, 0]} density={12} sensor />
         <group ref={hookEnd} />
         {/* Turned side on so the hook can pass through the hole */}
@@ -502,14 +513,31 @@ function Badge() {
   )
 }
 
+// The first frames are slow while shaders compile and textures upload. Physics would skip ahead through them
+// and lose the entrance, so it waits for a few smooth frames, or two seconds on a slow device.
+function Warmup({ onReady }) {
+  const smooth = useRef(0)
+  const waited = useRef(0)
+  useFrame(({ scene }, delta) => {
+    // Draw the parts that are still off screen too, so they are ready before they drop in
+    scene.traverse((o) => { o.frustumCulled = false })
+    smooth.current = delta < 0.04 ? smooth.current + 1 : 0
+    waited.current += delta
+    if (smooth.current >= 5 || waited.current > 2) onReady()
+  })
+  return null
+}
+
 export default function Scene() {
+  const [ready, setReady] = useState(false)
   return (
     <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 25, near: 1, far: 40 }} aria-hidden="true">
       <ambientLight intensity={1.75} />
       <directionalLight position={[-3, 5, 8]} intensity={0.5} />
-      <Physics gravity={[0, -GRAVITY, 0]} timeStep={1 / 60} interpolate updatePriority={-50}>
+      <Physics gravity={[0, -GRAVITY, 0]} timeStep={1 / 60} interpolate updatePriority={-50} paused={!ready}>
         <Badge />
       </Physics>
+      {!ready && <Warmup onReady={() => setReady(true)} />}
       {/* Diagonal strips slide across the gloss as the card swings */}
       <Environment resolution={512} frames={1} environmentIntensity={0.4}>
         <color attach="background" args={['#0c0d0e']} />

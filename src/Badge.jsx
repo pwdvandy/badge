@@ -25,7 +25,7 @@ const HOLE_Y = CARD_H / 2 - 0.17
 const HOLE_R = 0.09
 const STRAP_W = 0.32
 const STRAP_STEPS = 48
-const SEGMENT = 1 // strap length between joints
+const SEGMENT = 0.8 // strap length between joints
 const JOINT = 0.068 // from the ring's lowest point down to the gap between the two collars, where it all pivots
 const DROP = 0.555 // from that gap down to where the card rests in the hook
 const RING_TOP = 0.25 // height of the ring's straight bar above its lowest point
@@ -229,6 +229,7 @@ function Badge() {
   const press = useRef(null)
   const flipped = useRef(false)
   const touched = useRef(false)
+  const reach = useRef(REACH) // eases down to REACH, because a hanging card stretches the strap a little further
   const fall = useRef(0) // speed of the strap's top end on its way back down
   const geo = useMemo(cardGeometry, [])
   const strapGeo = useMemo(strapGeometry, [])
@@ -284,28 +285,33 @@ function Badge() {
     card.current.setAngvel({ x: w.x, y: w.y - yaw * (flipped.current ? -0.3 : 0.3), z: w.z }, true)
   })
 
+  // Runs before the physics (priority -50), so the card reaches the finger in this frame and not the next one.
   useFrame(({ pointer, camera }, delta) => {
+    if (!grab || !card.current) return
+    const { v, hook, q, turn, euler } = tmp
+    // Pointer ray to the z = 0 plane, then keep the card within the strap's reach.
+    v.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position)
+    v.multiplyScalar(-camera.position.z / v.z).add(camera.position)
+    // A held card leans towards the strap, which also keeps the clasp clear of its top edge.
+    q.copy(card.current.rotation())
+    hook.set(0, HOLE_TOP, 0).applyQuaternion(q).add(card.current.translation())
+    const lean = Math.atan2(hook.x, anchor.current.translation().y - hook.y) * 0.75
+    turn.setFromEuler(euler.set(0, flipped.current ? Math.PI : 0, lean, 'ZYX'))
+    q.slerp(turn, 1 - Math.exp(-10 * delta))
+    card.current.setNextKinematicRotation(q)
+    v.sub(hook.copy(grab).applyQuaternion(q))
+    hook.set(0, HOLE_TOP, 0).applyQuaternion(q)
+    v.add(hook)
+    v.y -= anchorY
+    reach.current += (REACH - reach.current) * (1 - Math.exp(-6 * delta))
+    v.clampLength(0, reach.current)
+    v.y += anchorY
+    card.current.setNextKinematicTranslation(v.sub(hook))
+  }, -100)
+
+  useFrame((_, delta) => {
     if (!card.current) return
-    const { v, hook, axis, fold, prev, tan, q, turn, euler, soft } = tmp
-    if (grab) {
-      // Pointer ray to the z = 0 plane, then keep the card within the strap's reach.
-      v.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position)
-      v.multiplyScalar(-camera.position.z / v.z).add(camera.position)
-      // A held card leans towards the strap, which also keeps the clasp clear of its top edge.
-      q.copy(card.current.rotation())
-      hook.set(0, HOLE_TOP, 0).applyQuaternion(q).add(card.current.translation())
-      const lean = Math.atan2(hook.x, anchor.current.translation().y - hook.y) * 0.75
-      turn.setFromEuler(euler.set(0, flipped.current ? Math.PI : 0, lean, 'ZYX'))
-      q.slerp(turn, 1 - Math.exp(-10 * delta))
-      card.current.setNextKinematicRotation(q)
-      v.sub(hook.copy(grab).applyQuaternion(q))
-      hook.set(0, HOLE_TOP, 0).applyQuaternion(q)
-      v.add(hook)
-      v.y -= anchorY
-      v.clampLength(0, REACH)
-      v.y += anchorY
-      card.current.setNextKinematicTranslation(v.sub(hook))
-    }
+    const { v, hook, axis, fold, prev, tan, q, soft } = tmp
     const p = curve.points
     // The middle joints jitter when the card is pulled hard, so the strap follows them with a little lag.
     ;[a2, a1].forEach((ref, i) => {
@@ -378,12 +384,24 @@ function Badge() {
     if (e.button) return
     e.stopPropagation()
     e.target.setPointerCapture(e.pointerId)
-    touched.current = true
     press.current = { x: e.clientX, y: e.clientY, link: linkAt(e) }
-    const t = card.current.translation()
-    const r = card.current.rotation()
-    setGrab(new Vector3(e.point.x - t.x, e.point.y - t.y, 0).applyQuaternion(tmp.turn.copy(r).invert()))
     cursor('grabbing')
+  }
+  const onPointerMove = (e) => {
+    const p = press.current
+    if (!p) return cursor(linkAt(e) ? 'pointer' : 'grab')
+    // Pick the card up only once the pointer has really moved, so a tap leaves it hanging where it is.
+    if (p.dragging || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= TAP_PX) return
+    p.dragging = touched.current = true
+    const centre = card.current.translation()
+    const turn = tmp.turn.copy(card.current.rotation())
+    const hole = new Vector3(0, HOLE_TOP, 0).applyQuaternion(turn).add(centre)
+    reach.current = Math.max(REACH, hole.distanceTo(tmp.v.set(0, anchorY, 0)))
+    // Hold it by the point under the pointer now. While captured, e.point is still the one from the press.
+    const { origin, direction } = e.ray
+    const point = e.ray.at(-origin.z / direction.z, new Vector3()).sub(centre)
+    point.z = 0
+    setGrab(point.applyQuaternion(turn.invert()))
   }
   const release = () => {
     press.current = null
@@ -395,11 +413,10 @@ function Badge() {
     if (!p) return
     e.target.releasePointerCapture(e.pointerId)
     release()
-    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > TAP_PX) return
+    if (p.dragging) return
     if (p.link) return openLink(p.link.url)
     flipped.current = !flipped.current
-    // Wait for the body to be dynamic again before giving it the starting kick.
-    setTimeout(() => card.current?.setAngvel({ x: 0, y: 5, z: 0 }, true), 50)
+    card.current.setAngvel({ x: 0, y: 5, z: 0 }, true)
   }
 
   // Normal start: dropped in from above, off to one side, tilted and half turned. Reduced motion: already hanging.
@@ -407,7 +424,7 @@ function Badge() {
   const at = (i) => (calm ? [0, top - i * SEGMENT, 0] : [i * 0.35, top - i * 0.3, 0])
   const [hx, hy] = at(3)
   // Turned around its own axis first, then tilted, so it swings side to side and not into the wall behind it.
-  // Made once, because a new object on every render would snap the card back to this pose each time it is pressed.
+  // Made once, because a new object on every render would snap the card back to this pose each time it is picked up.
   const [pose] = useState(() => (calm ? new Quaternion() : new Quaternion().setFromEuler(new Euler(0, -2.7, 0.3, 'ZYX'))))
   const [cx, cy, cz] = new Vector3(0, -HOOK, 0).applyQuaternion(pose)
   const link = { colliders: false, canSleep: false, linearDamping: 2, angularDamping: 4 }
@@ -438,16 +455,17 @@ function Badge() {
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerCancel={release}
-          onPointerMove={(e) => !press.current && cursor(linkAt(e) ? 'pointer' : 'grab')}
+          onPointerMove={onPointerMove}
           onPointerOut={() => !press.current && cursor('')}
         >
-          {/* Two pale layers around a lime core, which shows as a stripe on the edge */}
-          <mesh geometry={geo.core}>
+          {/* Two pale layers around a lime core, which shows as a stripe on the edge.
+              Only the flat faces catch the pointer: testing every triangle on each move makes dragging lag on phones. */}
+          <mesh geometry={geo.core} raycast={() => null}>
             <meshStandardMaterial color={ACCENT} roughness={0.6} envMapIntensity={0.3} />
           </mesh>
           {[1, -1].map((side) => (
             <group key={side} rotation-y={side === 1 ? 0 : Math.PI}>
-              <mesh geometry={geo.layer} position-z={DEPTH * 0.32}>
+              <mesh geometry={geo.layer} position-z={DEPTH * 0.32} raycast={() => null}>
                 <meshStandardMaterial color="#d3d7d9" roughness={0.4} />
               </mesh>
               <mesh geometry={geo.face} position-z={DEPTH / 2 + 0.002}>
@@ -531,7 +549,7 @@ function Warmup({ onReady }) {
 export default function Scene() {
   const [ready, setReady] = useState(false)
   return (
-    <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 25, near: 1, far: 40 }} aria-hidden="true">
+    <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 22.5, near: 1, far: 40 }} aria-hidden="true">
       <ambientLight intensity={1.75} />
       <directionalLight position={[-3, 5, 8]} intensity={0.5} />
       <Physics gravity={[0, -GRAVITY, 0]} timeStep={1 / 60} interpolate updatePriority={-50} paused={!ready}>

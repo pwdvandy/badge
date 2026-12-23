@@ -8,8 +8,10 @@ import Doodles from './Doodles.jsx'
 
 // Three.js and the physics engine load after the page itself.
 const Badge = lazy(() => import('./Badge.jsx'))
+// Shown when the 3D card fails, usually because WebGL is off. If this can't load either, the plain text has to do.
+const FlatCard = lazy(() => import('./FlatCard.jsx').catch(() => ({ default: () => <Details visible /> })))
 
-// Plain HTML version of the card for screen readers and keyboards, shown to everyone if WebGL fails.
+// Plain HTML version of the card for screen readers and keyboards, shown to everyone if no card can load.
 function Details({ visible }) {
   return (
     <section className={visible ? 'details visible' : 'details'} aria-label="About">
@@ -31,12 +33,17 @@ class CardStage extends Component {
     return { failed: true }
   }
   render() {
-    const { failed } = this.state
     return (
       <main>
         <Doodles />
-        <Details visible={failed} />
-        {!failed && <Suspense fallback={null}><Badge /></Suspense>}
+        {this.state.failed ? (
+          <Suspense fallback={<Details />}><FlatCard><Details /></FlatCard></Suspense>
+        ) : (
+          <>
+            <Details />
+            <Suspense fallback={null}><Badge /></Suspense>
+          </>
+        )}
       </main>
     )
   }

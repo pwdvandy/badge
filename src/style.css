@@ -61,3 +61,37 @@ canvas { touch-action: none; }
 .details p { color: var(--muted); }
 .details ul { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .details a { color: var(--text); }
+
+/* Flat card in the middle, for when the 3D one can't load */
+.flat {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 16px;
+}
+.flat-card {
+  position: relative;
+  width: min(86vw, 45svh); /* the 3D card is about 37svh wide, but this one has no strap to leave room for */
+}
+.flat canvas {
+  display: block;
+  width: 100%;
+  border-radius: 5% / 3.5%;
+  box-shadow: 0 1px 0 #c3c9cc, 0 20px 50px rgb(35 42 48 / 0.24);
+}
+.flat a { position: absolute; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.flat p {
+  max-width: 560px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.9);
+  font: 500 13px/1.6 'Geist Mono Variable', ui-monospace, monospace;
+  text-align: center;
+  text-wrap: balance;
+}
+.flat mark { padding: 2px 4px; background: #d0fe1d; color: inherit; }

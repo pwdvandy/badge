@@ -30,6 +30,12 @@ const socials = profile.socials.filter((s) => icons[s.icon]).slice(0, 4)
 // Right-aligned, the logo has the left corner
 const iconX = (i) => W - M - ICON_R - (socials.length - 1 - i) * ICON_STEP
 
+/** Social links with their place on the card, for the flat HTML version. */
+export const links = socials.map((s, i) => ({
+  ...s,
+  style: { left: `${(iconX(i) / W) * 100}%`, top: `${(ICON_Y / H) * 100}%`, width: `${(ICON_STEP / W) * 100}%` },
+}))
+
 /** Social link under a point in card-local units, or undefined. */
 export function socialAt(x, y) {
   const px = (x / CARD_W + 0.5) * W
@@ -361,7 +367,8 @@ function loadImage(src) {
   return img.decode().then(() => img, () => null)
 }
 
-export async function makeTextures() {
+// Waits for the fonts too, so the drawings can use them.
+async function loadLogo() {
   const text = Object.values(profile).filter((v) => typeof v === 'string').join('')
   const sample = text + text.toUpperCase()
   const [logo] = await Promise.all([
@@ -369,6 +376,14 @@ export async function makeTextures() {
     document.fonts.load(display(100), sample).catch(() => {}),
     document.fonts.load(mono(100), sample).catch(() => {}),
   ])
+  return logo
+}
+
+/** Canvas with the card's front, for the flat version. */
+export const drawFlat = async () => drawFront(await loadLogo()).image
+
+export async function makeTextures() {
+  const logo = await loadLogo()
   return {
     front: drawFront(logo),
     back: drawBack(logo),

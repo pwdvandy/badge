@@ -75,16 +75,18 @@ function marker(g, x, y, w) {
 }
 
 function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = []) {
+  // Non-breaking spaces keep each highlighted phrase on one line
+  const phrases = highlights.map((p) => p.replaceAll(' ', '\u00a0'))
+  highlights.forEach((p, i) => { text = text.replaceAll(p, phrases[i]) })
   const lines = ['']
-  for (const word of text.split(/\s+/)) {
+  for (const word of text.split(/ +/)) {
     const next = `${lines.at(-1)} ${word}`.trim()
     if (g.measureText(next).width <= maxW) lines[lines.length - 1] = next
     else lines.push(word)
   }
   if (lines.length > maxLines) lines[maxLines - 1] += '…'
   lines.slice(0, maxLines).forEach((l, i) => {
-    // ponytail: a phrase that wraps onto two lines isn't marked, match by word if that's ever needed
-    for (const phrase of highlights) {
+    for (const phrase of phrases) {
       const at = l.indexOf(phrase)
       if (at >= 0) marker(g, x + g.measureText(l.slice(0, at)).width, y + i * lineH, g.measureText(phrase).width)
     }
@@ -182,9 +184,9 @@ function drawBack(logo) {
   g.fillStyle = ACCENT
   g.fillRect(0, 0, W, H)
   if (logo) {
-    const w = W - 2 * M
+    const w = W / 2
     const h = (w * logo.height) / logo.width
-    g.drawImage(logo, M, (H - h) / 2, w, h)
+    g.drawImage(logo, (W - w) / 2, (H - h) / 2, w, h)
   }
   return toTexture(c)
 }

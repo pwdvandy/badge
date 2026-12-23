@@ -13,7 +13,7 @@ export const CARD_W = 1.92
 export const CARD_H = (CARD_W * H) / W
 // Wide and heavy for names, monospaced for the small print
 const display = (size) => `800 expanded ${size}px "Archivo Variable", system-ui, sans-serif`
-const mono = (size) => `500 ${size}px "Geist Mono Variable", ui-monospace, monospace`
+const mono = (size, weight = 500) => `${weight} ${size}px "Geist Mono Variable", ui-monospace, monospace`
 
 // 24x24 icon paths
 const icons = {
@@ -80,7 +80,7 @@ function marker(g, x, y, w) {
   g.restore()
 }
 
-function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = []) {
+function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = [], highlightFont = g.font) {
   // Non-breaking spaces keep each highlighted phrase on one line
   const phrases = highlights.map((p) => p.replaceAll(' ', '\u00a0'))
   highlights.forEach((p, i) => { text = text.replaceAll(p, phrases[i]) })
@@ -92,11 +92,21 @@ function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = []) {
   }
   if (lines.length > maxLines) lines[maxLines - 1] += '…'
   lines.slice(0, maxLines).forEach((l, i) => {
+    const lineY = y + i * lineH
+    let plain = l
     for (const phrase of phrases) {
       const at = l.indexOf(phrase)
-      if (at >= 0) marker(g, x + g.measureText(l.slice(0, at)).width, y + i * lineH, g.measureText(phrase).width)
+      if (at < 0) continue
+      const phraseX = x + g.measureText(l.slice(0, at)).width
+      marker(g, phraseX, lineY, g.measureText(phrase).width)
+      g.save()
+      g.font = highlightFont
+      g.fillText(phrase, phraseX, lineY)
+      g.restore()
+      // Blank it out of the plain text. The font is monospaced, so nothing shifts.
+      plain = plain.replace(phrase, ' '.repeat(phrase.length))
     }
-    g.fillText(l, x, y + i * lineH)
+    g.fillText(plain, x, lineY)
   })
 }
 
@@ -158,7 +168,7 @@ function drawFront(logo) {
 
   g.fillStyle = '#34393c'
   g.font = mono(56)
-  wrapText(g, profile.about, M, 1405, W - 2 * M, 76, 4, profile.highlights)
+  wrapText(g, profile.about, M, 1405, W - 2 * M, 76, 4, profile.highlights, mono(56, 700))
 
   if (logo) {
     const s = Math.min((2 * ICON_R) / logo.height, 185 / logo.width)

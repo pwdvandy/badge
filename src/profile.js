@@ -3,7 +3,7 @@ export const profile = {
   name: 'Tomáš Boďa',
   role: 'Software developer',
   location: 'Trnava, Slovakia',
-  about: "I'm a developer who loves bold design and modern technology. I'm better at building than writing bios, so let's connect.",
+  about: "I'm a developer who loves bold design and modern technology. Better at building than writing bios, so let's connect.",
   // Phrases from `about` to mark with a highlighter. Each stays together on one line.
   highlights: ['bold design', 'modern technology', "let's connect"],
   // icon must be a key of `icons` in cardTexture.js. Up to 4 fit on the card.

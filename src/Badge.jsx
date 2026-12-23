@@ -8,7 +8,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import {
   CuboidCollider, Physics, RigidBody,
-  useBeforePhysicsStep, useRevoluteJoint, useRopeJoint,
+  useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint,
 } from '@react-three/rapier'
 import { ACCENT, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
 import { createStrap, moveStrap } from './strap.js'
@@ -41,6 +41,7 @@ const RING_TOP = 0.25 // height of the ring's straight bar above its lowest poin
 const FOLD_H = 0.27 // length of the sewn strap end
 const FOLD = FOLD_H - 0.06 // from the ring's bar up to where the plain strap starts
 const HOLE_TOP = HOLE_Y + HOLE_R
+const PLAY = 0.09 // how far the card can rise in the hook before it hits the metal
 const HOOK = HOLE_TOP + DROP // the joint, from the card's centre
 const REACH = LENGTH + DROP - 0.03 // how far the card's hole can be dragged from the anchor
 const NECK = JOINT + RING_TOP + FOLD // from the joint up to where the plain strap starts
@@ -50,6 +51,7 @@ const UP = new Vector3(0, 1, 0)
 const TAP_PX = 8
 const GRAVITY = 40
 const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
+const STEP = 1 / 60 // seconds per physics step
 const LIFT = 3.4 // how far above its resting place everything starts, enough to hide the card
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
@@ -243,12 +245,15 @@ function Badge() {
   const flipped = useRef(false)
   const touched = useRef(false)
   const reach = useRef(REACH) // eases down to REACH, because a hanging card stretches the strap a little further
+  // The pointer in the last frame and in this one, and how far the physics is behind this frame
+  const [aim] = useState(() => ({ from: new Vector2(), to: new Vector2(), at: new Vector2(), delta: STEP, behind: 0 }))
   const fall = useRef(0) // speed of the strap's top end on its way back down
   const geo = useMemo(cardGeometry, [])
   const strapGeo = useMemo(strapGeometry, [])
   const strap = useMemo(() => createStrap(STRAP_LENGTH * SLACK), [])
   const { height } = useThree((s) => s.viewport)
   const gl = useThree((s) => s.gl)
+  const camera = useThree((s) => s.camera)
 
   const anchorY = height / 2 + 1.15
   const [startY] = useState(anchorY) // the bodies' first position must not change when the window resizes
@@ -269,13 +274,50 @@ function Badge() {
   // One rope holds the card. The strap that is drawn is simulated on its own, between the rope's two ends.
   useRopeJoint(anchor, clasp, [[0, 0, 0], [0, NECK, 0], STRAP_LENGTH])
   // The card rocks on the clasp but always turns with it, so the hook never cuts through the card.
-  const hinge = useRevoluteJoint(clasp, card, [[0, -DROP, 0], [0, HOLE_TOP, 0], [0, 0, 1]])
+  // It also slides up and down inside the hook, so a lifted card moves alone until it hits the metal.
+  const { rapier, isPaused } = useRapier()
+  const { LinY, LinZ, AngX, AngY } = rapier.JointAxesMask
+  const hinge = useImpulseJoint(clasp, card, rapier.JointData.generic(
+    { x: 0, y: -DROP, z: 0 }, { x: 0, y: HOLE_TOP, z: 0 }, { x: 0, y: 1, z: 0 }, // the joint's own x axis points up
+    LinY | LinZ | AngX | AngY,
+  ))
   useEffect(() => {
-    hinge.current.setLimits(-0.5, 0.5) // Rapier ignores limits passed when the joint is created
+    // Rapier's JS API has no limits for this kind of joint, so set them on the raw one. 0 is LinX, 5 is AngZ.
+    const { rawSet, handle } = hinge.current
+    rawSet.jointSetLimits(handle, 0, 0, PLAY)
+    rawSet.jointSetLimits(handle, 5, -0.5, 0.5)
   }, [hinge])
 
+  const drag = () => {
+    const { v, hook, q, turn, euler } = tmp
+    // A frame can run no physics step, or two. Each step follows the pointer to where it was at the step's own time.
+    // Going all the way in the first step would stop the card dead in the second, and that shakes the clasp.
+    const t = Math.min(1, Math.max(0, 1 - aim.behind / aim.delta))
+    const { x, y } = aim.at.lerpVectors(aim.from, aim.to, t)
+    // Pointer ray to the z = 0 plane, then keep the card within the strap's reach.
+    v.set(x, y, 0.5).unproject(camera).sub(camera.position)
+    v.multiplyScalar(-camera.position.z / v.z).add(camera.position)
+    // A held card leans towards the strap, which also keeps the clasp clear of its top edge.
+    q.copy(card.current.rotation())
+    hook.set(0, HOLE_TOP, 0).applyQuaternion(q).add(card.current.translation())
+    const lean = Math.atan2(hook.x, anchor.current.translation().y - hook.y) * 0.75
+    turn.setFromEuler(euler.set(0, flipped.current ? Math.PI : 0, lean, 'ZYX'))
+    q.slerp(turn, 1 - Math.exp(-10 * STEP))
+    card.current.setNextKinematicRotation(q)
+    v.sub(hook.copy(grab).applyQuaternion(q))
+    hook.set(0, HOLE_TOP, 0).applyQuaternion(q)
+    v.add(hook)
+    v.y -= anchorY
+    reach.current += (REACH - reach.current) * (1 - Math.exp(-6 * STEP))
+    v.clampLength(0, reach.current)
+    v.y += anchorY
+    card.current.setNextKinematicTranslation(v.sub(hook))
+  }
+
   useBeforePhysicsStep(() => {
+    aim.behind -= STEP
     if (!anchor.current || !card.current || !clasp.current) return
+    if (grab) drag()
     // Friction where the hook holds the card. Without it the light clasp rattles between the two after a drop.
     clasp.current.setAngvel(tmp.v.copy(clasp.current.angvel()).lerp(card.current.angvel(), HOOK_FRICTION), true)
     // Raise the strap's hidden top end when the card is lifted. A slack strap would fold down through the clasp and card.
@@ -283,6 +325,11 @@ function Badge() {
     const centre = grab ? card.current.nextTranslation() : card.current.translation()
     const turn = tmp.turn.copy(grab ? card.current.nextRotation() : card.current.rotation())
     const end = tmp.end.set(0, HOLE_TOP, 0).applyQuaternion(turn).add(centre)
+    // The strap holds the clasp, not the card, so leave out the part of the lift that only closes the gap in the hook.
+    // A held card may use nearly all of it. If the strap rose sooner, it would pull the clasp up before the card touches it.
+    // With no strap to hang from at the very end, the clasp would balance on the card and never stop trembling.
+    const bed = tmp.v.set(0, -DROP, 0).applyQuaternion(tmp.q.copy(clasp.current.rotation())).add(clasp.current.translation())
+    end.y -= grab ? PLAY - 0.015 : Math.min(PLAY, Math.max(0, end.y - bed.y))
     const taut = end.y + Math.sqrt(Math.max(0, (REACH + 0.025) ** 2 - end.x ** 2 - end.z ** 2))
     const y = anchor.current.translation().y
     // Once the card is let go and no longer rising, the top end falls freely too.
@@ -290,10 +337,10 @@ function Badge() {
     // Before the first touch it only falls, because the opening swing starts slack on purpose.
     const climb = card.current.linvel().y
     const rising = grab || (touched.current && climb > 1)
-    fall.current = rising ? 0 : Math.min(MAX_SPEED, fall.current + GRAVITY / 60)
+    fall.current = rising ? 0 : Math.min(MAX_SPEED, fall.current + GRAVITY * STEP)
     // It must not fall faster than the card, or the strap goes slack and snaps tight at the bottom.
-    const level = touched.current ? taut + climb / 60 - 0.01 : -Infinity
-    const lifted = rising ? taut : Math.max(y - fall.current / 60, Math.min(y, level))
+    const level = touched.current ? taut + climb * STEP - 0.01 : -Infinity
+    const lifted = rising ? taut : Math.max(y - fall.current * STEP, Math.min(y, level))
     const target = Math.max(anchorY, lifted)
     anchor.current.setNextKinematicTranslation({ x: 0, y: target < y ? target : y + (target - y) * 0.25, z: 0 })
     if (grab) return
@@ -307,28 +354,12 @@ function Badge() {
     card.current.setAngvel({ x: w.x, y: w.y - yaw * (flipped.current ? -0.3 : 0.3), z: w.z }, true)
   })
 
-  // Runs before the physics (priority -50), so the card reaches the finger in this frame and not the next one.
-  useFrame(({ pointer, camera }, delta) => {
-    if (!grab || !card.current) return
-    const { v, hook, q, turn, euler } = tmp
-    // Pointer ray to the z = 0 plane, then keep the card within the strap's reach.
-    v.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position)
-    v.multiplyScalar(-camera.position.z / v.z).add(camera.position)
-    // A held card leans towards the strap, which also keeps the clasp clear of its top edge.
-    q.copy(card.current.rotation())
-    hook.set(0, HOLE_TOP, 0).applyQuaternion(q).add(card.current.translation())
-    const lean = Math.atan2(hook.x, anchor.current.translation().y - hook.y) * 0.75
-    turn.setFromEuler(euler.set(0, flipped.current ? Math.PI : 0, lean, 'ZYX'))
-    q.slerp(turn, 1 - Math.exp(-10 * delta))
-    card.current.setNextKinematicRotation(q)
-    v.sub(hook.copy(grab).applyQuaternion(q))
-    hook.set(0, HOLE_TOP, 0).applyQuaternion(q)
-    v.add(hook)
-    v.y -= anchorY
-    reach.current += (REACH - reach.current) * (1 - Math.exp(-6 * delta))
-    v.clampLength(0, reach.current)
-    v.y += anchorY
-    card.current.setNextKinematicTranslation(v.sub(hook))
+  // Runs before the physics (priority -50). `behind` copies the physics' own private count of the time it has yet to step.
+  useFrame(({ pointer }, delta) => {
+    aim.from.copy(aim.to)
+    aim.to.copy(pointer)
+    aim.delta = delta
+    if (!isPaused) aim.behind += Math.min(delta, 0.5)
   }, -100)
 
   useFrame((_, delta) => {
@@ -416,6 +447,7 @@ function Badge() {
     // Pick the card up only once the pointer has really moved, so a tap leaves it hanging where it is.
     if (p.dragging || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= TAP_PX) return
     p.dragging = touched.current = true
+    aim.to.copy(e.pointer) // so the first step doesn't aim at where the pointer was before the pick-up
     const centre = card.current.translation()
     const turn = tmp.turn.copy(card.current.rotation())
     const hole = new Vector3(0, HOLE_TOP, 0).applyQuaternion(turn).add(centre)
@@ -568,7 +600,7 @@ export default function Scene() {
     <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 22.5, near: 1, far: 40 }} aria-hidden="true">
       <ambientLight intensity={1.75} />
       <directionalLight position={[-3, 5, 8]} intensity={0.5} />
-      <Physics gravity={[0, -GRAVITY, 0]} timeStep={1 / 60} interpolate updatePriority={-50} paused={!ready}>
+      <Physics gravity={[0, -GRAVITY, 0]} timeStep={STEP} interpolate updatePriority={-50} paused={!ready}>
         <Badge />
       </Physics>
       {!ready && <Warmup onReady={() => setReady(true)} />}

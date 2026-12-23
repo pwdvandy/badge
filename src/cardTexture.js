@@ -57,7 +57,24 @@ function fitFont(g, lines, size, minSize, maxW) {
   return size
 }
 
-function wrapText(g, text, x, y, maxW, lineH, maxLines) {
+// Highlighter stroke behind a word: slanted ends and slightly uneven edges, like a chisel tip.
+function marker(g, x, y, w) {
+  g.save()
+  g.fillStyle = g.strokeStyle = ACCENT
+  g.lineWidth = 8
+  g.lineJoin = 'round'
+  g.beginPath()
+  g.moveTo(x - 6, y - 38)
+  g.quadraticCurveTo(x + w * 0.4, y - 47, x + w + 12, y - 43)
+  g.lineTo(x + w + 5, y + 11)
+  g.quadraticCurveTo(x + w * 0.6, y + 17, x - 13, y + 12)
+  g.closePath()
+  g.fill()
+  g.stroke()
+  g.restore()
+}
+
+function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = []) {
   const lines = ['']
   for (const word of text.split(/\s+/)) {
     const next = `${lines.at(-1)} ${word}`.trim()
@@ -65,13 +82,20 @@ function wrapText(g, text, x, y, maxW, lineH, maxLines) {
     else lines.push(word)
   }
   if (lines.length > maxLines) lines[maxLines - 1] += '…'
-  lines.slice(0, maxLines).forEach((l, i) => g.fillText(l, x, y + i * lineH))
+  lines.slice(0, maxLines).forEach((l, i) => {
+    // ponytail: a phrase that wraps onto two lines isn't marked, match by word if that's ever needed
+    for (const phrase of highlights) {
+      const at = l.indexOf(phrase)
+      if (at >= 0) marker(g, x + g.measureText(l.slice(0, at)).width, y + i * lineH, g.measureText(phrase).width)
+    }
+    g.fillText(l, x, y + i * lineH)
+  })
 }
 
 // Band of shapes across the card: [tile colour, shape colour, shape, quarter turns]
 const SHAPES = [
-  [[ACCENT, INK, 'quarter', 0], [INK, ACCENT, 'dot', 0], [GRAY, '#ffffff', 'half', 1], [ACCENT, INK, 'bars', 0]],
-  [[GRAY, INK, 'half', 3], [ACCENT, '#ffffff', 'quarter', 2], [INK, ACCENT, 'quarter', 1], [GRAY, INK, 'dot', 0]],
+  [[ACCENT, INK, 'quarter', 0], [INK, ACCENT, 'dot', 0], [GRAY, '#ffffff', 'half', 1], [ACCENT, INK, 'bars', 0], [INK, '#ffffff', 'quarter', 3]],
+  [[GRAY, INK, 'half', 3], [ACCENT, '#ffffff', 'quarter', 2], [INK, ACCENT, 'quarter', 1], [GRAY, INK, 'dot', 0], [ACCENT, INK, 'half', 0]],
 ]
 
 function drawShapes(g, top, size) {
@@ -122,11 +146,11 @@ function drawFront(logo) {
   lines.forEach((l, i) => g.fillText(l, M - size * 0.03, 455 + i * 205))
   g.letterSpacing = '0px'
 
-  drawShapes(g, 735, W / 4)
+  drawShapes(g, 735, W / SHAPES[0].length)
 
   g.fillStyle = '#34393c'
-  g.font = mono(52)
-  wrapText(g, profile.about, M, 1542, W - 2 * M, 68, 2)
+  g.font = mono(56)
+  wrapText(g, profile.about, M, 1405, W - 2 * M, 76, 4, profile.highlights)
 
   if (logo) {
     const s = Math.min((2 * ICON_R) / logo.height, 185 / logo.width)

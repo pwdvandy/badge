@@ -4,6 +4,7 @@ import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/geist-mono'
 import './style.css'
 import { profile } from './profile.js'
+import Doodles from './Doodles.jsx'
 
 // Three.js and the physics engine load after the page itself.
 const Badge = lazy(() => import('./Badge.jsx'))
@@ -33,6 +34,7 @@ class CardStage extends Component {
     const { failed } = this.state
     return (
       <main>
+        <Doodles />
         <Details visible={failed} />
         {!failed && <Suspense fallback={null}><Badge /></Suspense>}
       </main>

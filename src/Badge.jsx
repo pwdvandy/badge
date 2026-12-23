@@ -52,7 +52,7 @@ const TAP_PX = 8
 const GRAVITY = 40
 const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
 const STEP = 1 / 60 // seconds per physics step
-const LIFT = 3.4 // how far above its resting place everything starts, enough to hide the card
+const LIFT = 4.4 // how far above its resting place everything starts, enough to hide the card and its lower-hanging shadow
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
 function roundedRect(w, h, r) {

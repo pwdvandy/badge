@@ -49,6 +49,9 @@ function canvas(w, h) {
   return [c, c.getContext('2d')]
 }
 
+// The same numbers on every load, so the random details never change.
+const seeded = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+
 function toTexture(c) {
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
@@ -183,32 +186,50 @@ function drawBack(logo) {
   return toTexture(c)
 }
 
-// Black webbing: a fine herringbone weave between two ribbed edges.
-function webbing(w, h) {
-  const [c, g] = canvas(w, h)
-  g.fillStyle = BLACK
-  g.fillRect(0, 0, w, h)
-  const [tile, t] = canvas(32, 32)
-  t.lineWidth = 5
-  for (const [color, shift] of [['rgb(0 0 0 / 0.5)', 0], ['rgb(255 255 255 / 0.06)', 8]]) {
-    t.strokeStyle = color
-    for (let y = -32; y <= 64; y += 16) {
-      t.beginPath()
-      t.moveTo(0, y + shift)
-      t.lineTo(16, y + shift + 16)
-      t.lineTo(32, y + shift)
-      t.stroke()
+// Height of the woven threads, from dark gaps to light ridges: herringbone between two ribbed edges.
+// Used twice, as shading in the strap's colours and as relief for the light to catch.
+function drawWeave() {
+  const size = 512
+  const [c, g] = canvas(size, size)
+  const image = g.createImageData(size, size)
+  const random = seeded(5)
+  const pitch = size / 24 // one thread
+  const threads = Array.from({ length: 24 }, () => 0.82 + 0.18 * random()) // no two are equally bright
+  const ridge = (p) => Math.sqrt(1 - (2 * (p % 1) - 1) ** 2)
+  for (let y = 0; y < size; y++) {
+    const edge = y < 44 || y >= size - 44
+    const gap = Math.min(Math.abs(y - 44), Math.abs(y - size + 44)) < 3
+    const zigzag = Math.abs((y % 128) - 64)
+    for (let x = 0; x < size; x++) {
+      const p = edge ? x / 16 : (x + zigzag) / pitch
+      const twist = 0.85 + 0.15 * Math.sin((y + x * 0.5) * (Math.PI / 4)) // the strands a thread is spun from
+      const height = 255 * (gap ? 0.1 : 0.2 + 0.8 * ridge(p) * twist * threads[Math.floor(p) % 24] * (0.8 + 0.2 * random()))
+      image.data.set([height, height, height, 255], (y * size + x) * 4)
     }
   }
-  g.fillStyle = g.createPattern(tile, 'repeat')
+  g.putImageData(image, 0, 0)
+  return c
+}
+const weave = drawWeave()
+
+function weaveRelief(repeat) {
+  const t = toTexture(weave)
+  t.colorSpace = NoColorSpace
+  t.wrapS = RepeatWrapping
+  t.repeat.x = repeat
+  return t
+}
+
+// Black webbing. The threads shade the print too, so it looks dyed into them.
+function webbing(w, h, print) {
+  const [c, g] = canvas(w, h)
+  g.fillStyle = '#343434' // lighter than the card, because the gaps between the threads darken it
   g.fillRect(0, 0, w, h)
-  for (const y of [0, h - 44]) {
-    g.fillStyle = '#1e1e1e'
-    g.fillRect(0, y, w, 44)
-    g.fillStyle = 'rgb(0 0 0 / 0.5)'
-    for (let x = 0; x < w; x += 16) g.fillRect(x, y, 7, 44)
-    g.fillRect(0, y || 40, w, 4)
-  }
+  print?.(g)
+  g.globalCompositeOperation = 'multiply'
+  g.fillStyle = g.createPattern(weave, 'repeat')
+  g.fillRect(0, 0, w, h)
+  g.globalCompositeOperation = 'source-over'
   return [c, g]
 }
 
@@ -226,8 +247,8 @@ function stitch(g, points) {
 }
 
 function drawStrap(logo) {
-  const [c, g] = webbing(2048, 512)
-  if (logo) {
+  const [c, g] = webbing(2048, 512, (g) => {
+    if (!logo) return
     // All-over print: tilted logos in staggered rows, cut off where the woven edges begin
     const [w, h] = [340, (340 * logo.height) / logo.width]
     const rows = 6 // even, so the stagger still lines up where the texture repeats
@@ -249,7 +270,7 @@ function drawStrap(logo) {
       else place(x, 256)
     }
     g.restore()
-  }
+  })
   stitch(g, [[0, 74], [2048, 74]])
   stitch(g, [[0, 438], [2048, 438]])
   const t = toTexture(c)
@@ -266,7 +287,9 @@ function drawFold() {
   return toTexture(c)
 }
 
-// The room the metal reflects, as a 360 degree panorama: a dark studio with tall softboxes.
+// The room the metal reflects, as a 360 degree panorama: a dark studio with one tall softbox.
+// The softbox is on the left, where the scene's spotlight is. The right only gets a dim fill, and the wall behind is
+// dark, because a bright one outlines every part.
 // The viewer is at 0.75 across, the wall behind the card at 0.25, right at 0.5 and left at 0 or 1.
 function drawStudio() {
   const [w, h] = [1024, 512]
@@ -279,8 +302,8 @@ function drawStudio() {
   }
   // Around the room. Both ends are the same, so the seam doesn't show.
   fill(w, 0, [
-    [0, '#959595'], [0.1, '#4f4f4f'], [0.17, '#bebebe'], [0.33, '#bebebe'], [0.4, '#202020'], [0.47, '#868686'], [0.55, '#a8a8a8'],
-    [0.59, '#ffffff'], [0.66, '#ffffff'], [0.69, '#404040'], [0.75, '#161616'], [0.82, '#303030'], [0.86, '#ebebeb'], [0.92, '#d9d9d9'], [1, '#959595'],
+    [0, '#8a8a8a'], [0.08, '#3a3a3a'], [0.17, '#1c1c1c'], [0.33, '#1c1c1c'], [0.42, '#3a3a3a'], [0.5, '#7c7c7c'], [0.58, '#7c7c7c'],
+    [0.66, '#4a4a4a'], [0.7, '#222222'], [0.75, '#161616'], [0.8, '#3c3c3c'], [0.85, '#ffffff'], [0.93, '#ffffff'], [1, '#8a8a8a'],
   ])
   // Bright ceiling, a horizon and a dark floor that lifts again right below
   fill(0, h, [
@@ -297,8 +320,7 @@ function drawWear() {
   const [c, g] = canvas(512, 512)
   g.fillStyle = 'rgb(0 140 0)' // only green is read as roughness
   g.fillRect(0, 0, 512, 512)
-  let seed = 7
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const random = seeded(7)
   for (let i = 0; i < 90; i++) {
     const [x, y, r] = [random() * 512, random() * 512, 20 + random() * 70]
     const cloud = g.createRadialGradient(x, y, 0, x, y, r)
@@ -362,6 +384,8 @@ export async function makeTextures() {
     back: drawBack(logo),
     strap: drawStrap(logo),
     fold: drawFold(),
+    strapRelief: weaveRelief(4), // the strap's picture is four times as long as wide
+    foldRelief: weaveRelief(1),
     studio: drawStudio(),
     wear: drawWear(),
     sides: drawSides(),

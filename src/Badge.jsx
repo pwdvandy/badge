@@ -26,6 +26,8 @@ for (const m of [metal, turningMetal]) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', 'radiance = vec3(0.0);\n#include <lights_fragment_maps>')
   }
 }
+// Cloth: the threads' relief catches the light, and sheen adds the soft fuzz of fibres.
+const cloth = { roughness: 1, bumpScale: 2.5, sheen: 1, sheenRoughness: 0.6, sheenColor: '#3a3a3a', envMapIntensity: 0.2 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const DEPTH = 0.045
@@ -561,14 +563,14 @@ function Badge() {
           <mesh geometry={geo.ring} material={metal} />
           <group ref={strapEnd} position-y={RING_TOP}>
             <mesh geometry={geo.fold} position-y={-0.035}>
-              <meshStandardMaterial map={textures.fold} roughness={0.95} />
+              <meshPhysicalMaterial {...cloth} map={textures.fold} bumpMap={textures.foldRelief} />
             </mesh>
           </group>
         </group>
       </group>
 
       <mesh geometry={strapGeo} frustumCulled={false} raycast={() => null}>
-        <meshStandardMaterial map={textures.strap} side={DoubleSide} roughness={0.9} envMapIntensity={0.2} />
+        <meshPhysicalMaterial {...cloth} map={textures.strap} bumpMap={textures.strapRelief} side={DoubleSide} />
       </mesh>
     </>
   )

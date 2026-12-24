@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, EllipseCurve, Euler, ExtrudeGeometry, LatheGeometry,
   Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, ShapeGeometry, TubeGeometry, Vector2, Vector3,
@@ -52,6 +52,8 @@ const TAP_PX = 8
 const GRAVITY = 40
 const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
 const STEP = 1 / 60 // seconds per physics step
+const CAMERA_Z = 13
+const VIEW_H = 5.172 // how much of the scene fits in the window's height
 const LIFT = 4.4 // how far above its resting place everything starts, enough to hide the card
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
@@ -251,11 +253,20 @@ function Badge() {
   const geo = useMemo(cardGeometry, [])
   const strapGeo = useMemo(strapGeometry, [])
   const strap = useMemo(() => createStrap(STRAP_LENGTH * SLACK), [])
-  const { height } = useThree((s) => s.viewport)
+  const size = useThree((s) => s.size)
   const gl = useThree((s) => s.gl)
   const camera = useThree((s) => s.camera)
 
-  const anchorY = height / 2 + 1.15
+  // Phones zoom in until the card fills 90% of the width, or less on short ones so the clasp still fits.
+  const phone = size.width < 768 && size.width < size.height
+  const height = phone ? Math.min(VIEW_H, Math.max(4.5, (CARD_W / 0.9) * (size.height / size.width))) : VIEW_H
+  useLayoutEffect(() => {
+    camera.fov = 2 * Math.atan(height / 2 / CAMERA_Z) * (180 / Math.PI)
+    camera.updateProjectionMatrix()
+  }, [camera, height])
+
+  // The closer the view, the more of the strap hides above the window, which keeps the card near the middle
+  const anchorY = height / 2 + 1.15 + (VIEW_H - height) * 0.8
   const [startY] = useState(anchorY) // the bodies' first position must not change when the window resizes
 
   const curve = useMemo(() => new CatmullRomCurve3(strap.points), [strap])
@@ -581,7 +592,7 @@ function Warmup({ onReady }) {
 export default function Scene() {
   const [ready, setReady] = useState(false)
   return (
-    <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 22.5, near: 1, far: 40 }} aria-hidden="true">
+    <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, CAMERA_Z], near: 1, far: 40 }} aria-hidden="true">
       {/* One soft light from the upper left that fades out towards the card's far corner */}
       <ambientLight intensity={0.15} />
       <spotLight position={[-4, 6, 8]} angle={0.23} penumbra={1} decay={0} intensity={3.6} />

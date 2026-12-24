@@ -11,9 +11,11 @@ import {
   useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint,
 } from '@react-three/rapier'
 import { BLACK, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
+import { drawIntro, endIntro } from './intro.js'
 import { createStrap, moveStrap } from './strap.js'
 
-const textures = await makeTextures()
+const textures = await makeTextures((done) => drawIntro(0.5 + done * 0.35))
+drawIntro(0.95, 800) // shaders compile next, which has no steps to follow
 // Dark polished metal. It reflects a studio of its own, because the card's lights are too dark and thin for metal.
 const nickel = { color: '#e6e6e6', metalness: 1, roughness: 0.34, envMap: textures.studio, envMapIntensity: 0.35, roughnessMap: textures.wear }
 const metal = new MeshStandardMaterial(nickel)
@@ -593,15 +595,20 @@ function Warmup({ onReady }) {
 
 export default function Scene() {
   const [ready, setReady] = useState(false)
+  const [dropping, setDropping] = useState(false)
+  const onReady = () => {
+    setReady(true)
+    endIntro().then(() => setDropping(true))
+  }
   return (
     <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, CAMERA_Z], near: 1, far: 40 }} aria-hidden="true">
       {/* One soft light from the upper left that fades out towards the card's far corner */}
       <ambientLight intensity={0.15} />
       <spotLight position={[-4, 6, 8]} angle={0.23} penumbra={1} decay={0} intensity={3.6} />
-      <Physics gravity={[0, -GRAVITY, 0]} timeStep={STEP} interpolate updatePriority={-50} paused={!ready}>
+      <Physics gravity={[0, -GRAVITY, 0]} timeStep={STEP} interpolate updatePriority={-50} paused={!dropping}>
         <Badge />
       </Physics>
-      {!ready && <Warmup onReady={() => setReady(true)} />}
+      {!ready && <Warmup onReady={onReady} />}
       {/* Diagonal strips slide across the gloss as the card swings */}
       <Environment resolution={512} frames={1} environmentIntensity={0.25}>
         <color attach="background" args={['#0d0d0d']} />

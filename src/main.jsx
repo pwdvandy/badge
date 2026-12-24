@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/archivo/wdth.css'
 import '@fontsource-variable/geist-mono'
 import './style.css'
+import { endIntro } from './intro.js'
 import { profile } from './profile.js'
 
 // Three.js and the physics engine load after the page itself.
@@ -30,6 +31,9 @@ class CardStage extends Component {
   state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }
+  }
+  componentDidCatch() {
+    endIntro()
   }
   render() {
     return (

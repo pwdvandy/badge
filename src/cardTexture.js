@@ -210,7 +210,7 @@ function drawWeave() {
   g.putImageData(image, 0, 0)
   return c
 }
-const weave = drawWeave()
+let weave // made in makeTextures, because it is slow and the flat card doesn't need it
 
 function weaveRelief(repeat) {
   const t = toTexture(weave)
@@ -377,17 +377,26 @@ async function loadLogo() {
 /** Canvas with the card's front, for the flat version. */
 export const drawFlat = async () => drawFront(await loadLogo()).image
 
-export async function makeTextures() {
+/** Calls onStep with the share that is done, and lets the page redraw in between. */
+export async function makeTextures(onStep) {
   const logo = await loadLogo()
-  return {
-    front: drawFront(logo),
-    back: drawBack(logo),
-    strap: drawStrap(logo),
-    fold: drawFold(),
-    strapRelief: weaveRelief(4), // the strap's picture is four times as long as wide
-    foldRelief: weaveRelief(1),
-    studio: drawStudio(),
-    wear: drawWear(),
-    sides: drawSides(),
+  weave = drawWeave()
+  const steps = Object.entries({
+    front: () => drawFront(logo),
+    back: () => drawBack(logo),
+    strap: () => drawStrap(logo),
+    fold: drawFold,
+    strapRelief: () => weaveRelief(4), // the strap's picture is four times as long as wide
+    foldRelief: () => weaveRelief(1),
+    studio: drawStudio,
+    wear: drawWear,
+    sides: drawSides,
+  })
+  const textures = {}
+  for (const [i, [name, make]] of steps.entries()) {
+    textures[name] = make()
+    onStep((i + 1) / steps.length)
+    await new Promise((r) => setTimeout(r))
   }
+  return textures
 }

@@ -1,9 +1,9 @@
 import { CanvasTexture, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 import { profile } from './profile.js'
 
-export const ACCENT = '#D0FE1D'
-const INK = '#17191b'
-const GRAY = '#d5dadd'
+const WHITE = '#ffffff'
+const DIM = '#c4c4c4' // small print
+export const BLACK = '#161616' // not quite black, so the light has something to fall on
 // Canvas size in pixels
 const W = 1400
 const H = 2000
@@ -63,23 +63,6 @@ function fitFont(g, lines, size, minSize, maxW) {
   return size
 }
 
-// Highlighter stroke behind a word: slanted ends and slightly uneven edges, like a chisel tip.
-function marker(g, x, y, w) {
-  g.save()
-  g.fillStyle = g.strokeStyle = ACCENT
-  g.lineWidth = 8
-  g.lineJoin = 'round'
-  g.beginPath()
-  g.moveTo(x - 6, y - 38)
-  g.quadraticCurveTo(x + w * 0.4, y - 47, x + w + 12, y - 43)
-  g.lineTo(x + w + 5, y + 11)
-  g.quadraticCurveTo(x + w * 0.6, y + 17, x - 13, y + 12)
-  g.closePath()
-  g.fill()
-  g.stroke()
-  g.restore()
-}
-
 function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = [], highlightFont = g.font) {
   // Non-breaking spaces keep each highlighted phrase on one line
   const phrases = highlights.map((p) => p.replaceAll(' ', '\u00a0'))
@@ -98,9 +81,9 @@ function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = [], highlig
       const at = l.indexOf(phrase)
       if (at < 0) continue
       const phraseX = x + g.measureText(l.slice(0, at)).width
-      marker(g, phraseX, lineY, g.measureText(phrase).width)
       g.save()
       g.font = highlightFont
+      g.fillStyle = WHITE
       g.fillText(phrase, phraseX, lineY)
       g.restore()
       // Blank it out of the plain text. The font is monospaced, so nothing shifts.
@@ -110,21 +93,21 @@ function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = [], highlig
   })
 }
 
-// Band of shapes across the card: [tile colour, shape colour, shape, quarter turns]
+// A few shapes scattered over a grid across the card: [shape, quarter turns]. Most tiles stay empty.
 const SHAPES = [
-  [[ACCENT, INK, 'quarter', 0], [INK, ACCENT, 'dot', 0], [GRAY, '#ffffff', 'half', 1], [ACCENT, INK, 'bars', 0], [INK, '#ffffff', 'quarter', 3]],
-  [[GRAY, INK, 'half', 3], [ACCENT, '#ffffff', 'quarter', 2], [INK, ACCENT, 'quarter', 1], [GRAY, INK, 'dot', 0], [ACCENT, INK, 'half', 0]],
+  [['half', 3], null, null, ['quarter', 2], null],
+  [null, ['dot', 0], ['bars', 0], null, ['half', 0]],
 ]
 
 function drawShapes(g, top, size) {
-  SHAPES.forEach((row, ry) => row.forEach(([ground, color, kind, turns], rx) => {
+  SHAPES.forEach((row, ry) => row.forEach((shape, rx) => {
+    if (!shape) return
+    const [kind, turns] = shape
     const h = size / 2
     g.save()
     g.translate(rx * size + h, top + ry * size + h)
     g.rotate((turns * Math.PI) / 2)
-    g.fillStyle = ground
-    g.fillRect(-h, -h, size, size)
-    g.fillStyle = color
+    g.fillStyle = WHITE
     g.beginPath()
     if (kind === 'quarter') { g.moveTo(-h, -h); g.arc(-h, -h, size, 0, Math.PI / 2) }
     if (kind === 'half') g.arc(-h, 0, h, -Math.PI / 2, Math.PI / 2)
@@ -135,21 +118,13 @@ function drawShapes(g, top, size) {
   }))
 }
 
-function background(g) {
-  const bg = g.createLinearGradient(0, 0, W, H)
-  bg.addColorStop(0, '#ffffff')
-  bg.addColorStop(0.5, '#fafafa')
-  bg.addColorStop(1, '#edeff0')
-  g.fillStyle = bg
-  g.fillRect(0, 0, W, H)
-}
-
 function drawFront(logo) {
   const [c, g] = canvas(W, H)
-  background(g)
+  g.fillStyle = BLACK
+  g.fillRect(0, 0, W, H)
 
   // Small labels either side of the hole
-  g.fillStyle = INK
+  g.fillStyle = DIM
   g.font = mono(50)
   wrapText(g, profile.role.toUpperCase(), M, 136, 460, 62, 2)
   g.textAlign = 'right'
@@ -157,6 +132,7 @@ function drawFront(logo) {
   g.textAlign = 'left'
 
   // Name as the headline, one word per line
+  g.fillStyle = WHITE
   const [first, ...rest] = profile.name.split(' ')
   const lines = [first, rest.join(' ')].filter(Boolean)
   const size = fitFont(g, lines, 226, 40, W - 2 * M)
@@ -166,7 +142,7 @@ function drawFront(logo) {
 
   drawShapes(g, 735, W / SHAPES[0].length)
 
-  g.fillStyle = '#34393c'
+  g.fillStyle = DIM
   g.font = mono(56)
   wrapText(g, profile.about, M, 1405, W - 2 * M, 76, 4, profile.highlights, mono(56, 700))
 
@@ -177,14 +153,14 @@ function drawFront(logo) {
 
   socials.forEach((s, i) => {
     const icon = icons[s.icon]
-    g.fillStyle = GRAY
+    g.fillStyle = '#2a2a2a'
     g.beginPath()
     g.arc(iconX(i), ICON_Y, ICON_R, 0, Math.PI * 2)
     g.fill()
     g.save()
     g.translate(iconX(i) - 42, ICON_Y - 42)
     g.scale(3.5, 3.5)
-    g.fillStyle = g.strokeStyle = INK
+    g.fillStyle = g.strokeStyle = WHITE
     g.lineWidth = 2
     g.lineCap = 'round'
     const path = new Path2D(icon.d)
@@ -197,7 +173,7 @@ function drawFront(logo) {
 
 function drawBack(logo) {
   const [c, g] = canvas(W, H)
-  g.fillStyle = ACCENT
+  g.fillStyle = BLACK
   g.fillRect(0, 0, W, H)
   if (logo) {
     const w = W / 2
@@ -207,14 +183,14 @@ function drawBack(logo) {
   return toTexture(c)
 }
 
-// Lime webbing: a fine herringbone weave between two ribbed edges.
+// Black webbing: a fine herringbone weave between two ribbed edges.
 function webbing(w, h) {
   const [c, g] = canvas(w, h)
-  g.fillStyle = ACCENT
+  g.fillStyle = BLACK
   g.fillRect(0, 0, w, h)
   const [tile, t] = canvas(32, 32)
   t.lineWidth = 5
-  for (const [color, shift] of [['rgb(72 92 0 / 0.26)', 0], ['rgb(255 255 255 / 0.3)', 8]]) {
+  for (const [color, shift] of [['rgb(0 0 0 / 0.5)', 0], ['rgb(255 255 255 / 0.06)', 8]]) {
     t.strokeStyle = color
     for (let y = -32; y <= 64; y += 16) {
       t.beginPath()
@@ -227,9 +203,9 @@ function webbing(w, h) {
   g.fillStyle = g.createPattern(tile, 'repeat')
   g.fillRect(0, 0, w, h)
   for (const y of [0, h - 44]) {
-    g.fillStyle = '#b9e213'
+    g.fillStyle = '#1e1e1e'
     g.fillRect(0, y, w, 44)
-    g.fillStyle = 'rgb(72 92 0 / 0.3)'
+    g.fillStyle = 'rgb(0 0 0 / 0.5)'
     for (let x = 0; x < w; x += 16) g.fillRect(x, y, 7, 44)
     g.fillRect(0, y || 40, w, 4)
   }
@@ -240,7 +216,7 @@ function stitch(g, points) {
   g.lineWidth = 9
   g.lineCap = 'round'
   g.setLineDash([22, 18])
-  for (const [color, d] of [['rgb(60 78 0 / 0.55)', 4], ['#f6ffd0', 0]]) {
+  for (const [color, d] of [['rgb(0 0 0 / 0.5)', 4], ['#4a4a4a', 0]]) {
     g.strokeStyle = color
     g.beginPath()
     points.forEach(([x, y], i) => (i ? g.lineTo(x + d, y + d) : g.moveTo(x + d, y + d)))
@@ -303,13 +279,13 @@ function drawStudio() {
   }
   // Around the room. Both ends are the same, so the seam doesn't show.
   fill(w, 0, [
-    [0, '#8f969a'], [0.1, '#4a4f53'], [0.17, '#b9bfc3'], [0.33, '#b9bfc3'], [0.4, '#1d2022'], [0.47, '#80878c'], [0.55, '#a3a9ad'],
-    [0.59, '#ffffff'], [0.66, '#ffffff'], [0.69, '#3c4043'], [0.75, '#141618'], [0.82, '#2c3033'], [0.86, '#e8ecee'], [0.92, '#d5dadd'], [1, '#8f969a'],
+    [0, '#959595'], [0.1, '#4f4f4f'], [0.17, '#bebebe'], [0.33, '#bebebe'], [0.4, '#202020'], [0.47, '#868686'], [0.55, '#a8a8a8'],
+    [0.59, '#ffffff'], [0.66, '#ffffff'], [0.69, '#404040'], [0.75, '#161616'], [0.82, '#303030'], [0.86, '#ebebeb'], [0.92, '#d9d9d9'], [1, '#959595'],
   ])
   // Bright ceiling, a horizon and a dark floor that lifts again right below
   fill(0, h, [
-    [0, 'rgb(255 255 255 / 0.95)'], [0.2, 'rgb(255 255 255 / 0.5)'], [0.38, 'rgb(255 255 255 / 0)'], [0.52, 'rgb(12 13 15 / 0.05)'],
-    [0.6, 'rgb(12 13 15 / 0.55)'], [0.8, 'rgb(12 13 15 / 0.45)'], [1, 'rgb(150 156 160 / 0.6)'],
+    [0, 'rgb(255 255 255 / 0.95)'], [0.2, 'rgb(255 255 255 / 0.5)'], [0.38, 'rgb(255 255 255 / 0)'], [0.52, 'rgb(13 13 13 / 0.05)'],
+    [0.6, 'rgb(13 13 13 / 0.55)'], [0.8, 'rgb(13 13 13 / 0.45)'], [1, 'rgb(155 155 155 / 0.6)'],
   ])
   const t = toTexture(c)
   t.mapping = EquirectangularReflectionMapping
@@ -358,19 +334,6 @@ function drawSides() {
   return toTexture(c)
 }
 
-function drawShadow() {
-  // Same proportions as the shadow plane: 1.5 x card width, 1.35 x card height
-  const [c, g] = canvas(315, 405)
-  // Draw the card off-canvas and keep only its shadow, because Safari has no canvas blur filter.
-  g.shadowColor = 'rgb(35 42 48 / 0.34)'
-  g.shadowBlur = 50
-  g.shadowOffsetX = 1000
-  g.beginPath()
-  g.roundRect(52 - 1000, 52, 210, 300, 17)
-  g.fill()
-  return toTexture(c)
-}
-
 function loadImage(src) {
   const img = new Image()
   img.src = src
@@ -402,6 +365,5 @@ export async function makeTextures() {
     studio: drawStudio(),
     wear: drawWear(),
     sides: drawSides(),
-    shadow: drawShadow(),
   }
 }

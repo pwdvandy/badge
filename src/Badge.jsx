@@ -10,12 +10,12 @@ import {
   CuboidCollider, Physics, RigidBody,
   useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint,
 } from '@react-three/rapier'
-import { ACCENT, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
+import { BLACK, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
 import { createStrap, moveStrap } from './strap.js'
 
 const textures = await makeTextures()
-// Polished nickel. It reflects a studio of its own, because the card's lights are too dark and thin for metal.
-const nickel = { color: '#e9e6e1', metalness: 1, roughness: 0.34, envMap: textures.studio, envMapIntensity: 1.65, roughnessMap: textures.wear }
+// Dark polished metal. It reflects a studio of its own, because the card's lights are too dark and thin for metal.
+const nickel = { color: '#e6e6e6', metalness: 1, roughness: 0.34, envMap: textures.studio, envMapIntensity: 0.35, roughnessMap: textures.wear }
 const metal = new MeshStandardMaterial(nickel)
 // A plain round part looks still while it turns, so the clasp's collar has lighter and darker sides that turn with it.
 const turningMetal = new MeshStandardMaterial({ ...nickel, map: textures.sides })
@@ -52,7 +52,7 @@ const TAP_PX = 8
 const GRAVITY = 40
 const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
 const STEP = 1 / 60 // seconds per physics step
-const LIFT = 4.4 // how far above its resting place everything starts, enough to hide the card and its lower-hanging shadow
+const LIFT = 4.4 // how far above its resting place everything starts, enough to hide the card
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
 function roundedRect(w, h, r) {
@@ -239,7 +239,7 @@ function Badge() {
   const anchor = useRef(), card = useRef(), clasp = useRef()
   // Drawn objects. Unlike the bodies, these are interpolated between physics steps.
   const top = useRef(), hookEnd = useRef()
-  const ringEnd = useRef(), strapEnd = useRef(), cardView = useRef(), shadow = useRef()
+  const ringEnd = useRef(), strapEnd = useRef(), cardView = useRef()
   const [grab, setGrab] = useState(null) // grabbed point in the card's own space while dragging
   const press = useRef(null)
   const flipped = useRef(false)
@@ -414,18 +414,6 @@ function Badge() {
       uv.setXY(2 * i + 1, u, 1)
     }
     position.needsUpdate = normal.needsUpdate = uv.needsUpdate = true
-
-    // Soft shadow on the wall behind the card, far enough back that a turning card never pokes through it
-    cardView.current.getWorldPosition(v)
-    cardView.current.getWorldQuaternion(q)
-    shadow.current.position.set(v.x + 0.12, v.y - 0.28, -1.2)
-    shadow.current.rotation.z = 2 * Math.atan2(q.z * q.w - q.x * q.y, q.w * q.w + q.y * q.y)
-    tan.set(1, 0, 0).applyQuaternion(q)
-    // As the card turns away its shadow narrows, but the blur doesn't, so it fades instead of becoming a hard dark bar.
-    // 0.38 is the blur's share of the full shadow's width.
-    const facing = Math.max(0.12, Math.hypot(tan.x, tan.y))
-    shadow.current.scale.x = Math.hypot(0.925 * facing, 0.38)
-    shadow.current.material.opacity = facing / shadow.current.scale.x
   })
 
   const cursor = (c) => { gl.domElement.style.cursor = c }
@@ -477,7 +465,7 @@ function Badge() {
   // Normal start: dropped in from above, off to one side, tilted and half turned. Reduced motion: already hanging.
   const startTop = calm ? startY : startY + LIFT
   const [hx, hy] = calm ? [0, startTop - LENGTH] : [1.05, startTop - 0.9]
-  // Turned around its own axis first, then tilted, so it swings side to side and not into the wall behind it.
+  // Turned around its own axis first, then tilted, so it swings side to side and not back and forth.
   // Made once, because a new object on every render would snap the card back to this pose each time it is picked up.
   const [pose] = useState(() => (calm ? new Quaternion() : new Quaternion().setFromEuler(new Euler(0, -2.7, 0.3, 'ZYX'))))
   const [cx, cy, cz] = new Vector3(0, -HOOK, 0).applyQuaternion(pose)
@@ -506,22 +494,22 @@ function Badge() {
           onPointerMove={onPointerMove}
           onPointerOut={() => !press.current && cursor('')}
         >
-          {/* Two pale layers around a lime core, which shows as a stripe on the edge.
+          {/* Two matte layers around a core, barely lighter than the faces for a faint outline.
               Only the flat faces catch the pointer: testing every triangle on each move makes dragging lag on phones. */}
           <mesh geometry={geo.core} raycast={() => null}>
-            <meshStandardMaterial color={ACCENT} roughness={0.6} envMapIntensity={0.3} />
+            <meshLambertMaterial color={BLACK} />
           </mesh>
           {[1, -1].map((side) => (
             <group key={side} rotation-y={side === 1 ? 0 : Math.PI}>
               <mesh geometry={geo.layer} position-z={DEPTH * 0.32} raycast={() => null}>
-                <meshStandardMaterial color="#d3d7d9" roughness={0.4} />
+                <meshLambertMaterial color="#262626" />
               </mesh>
               <mesh geometry={geo.face} position-z={DEPTH / 2 + 0.002}>
                 <meshPhysicalMaterial
                   map={side === 1 ? textures.front : textures.back}
                   roughness={0.6}
-                  specularIntensity={0.3}
-                  clearcoat={1}
+                  specularIntensity={0}
+                  clearcoat={0.3} // any stronger and the reflections turn the black grey
                   clearcoatRoughness={0.12}
                 />
               </mesh>
@@ -544,7 +532,7 @@ function Badge() {
               <mesh geometry={geo.eyelet} position-z={0.041} material={metal} />
               <mesh position-z={0.0425}>
                 <circleGeometry args={[0.016, 32]} />
-                <meshBasicMaterial color="#17191b" />
+                <meshBasicMaterial color="#000000" />
               </mesh>
             </group>
           ))}
@@ -571,10 +559,6 @@ function Badge() {
       <mesh geometry={strapGeo} frustumCulled={false} raycast={() => null}>
         <meshStandardMaterial map={textures.strap} side={DoubleSide} roughness={0.9} envMapIntensity={0.2} />
       </mesh>
-      <mesh ref={shadow} raycast={() => null} renderOrder={-1}>
-        <planeGeometry args={[CARD_W * 1.5, CARD_H * 1.35]} />
-        <meshBasicMaterial map={textures.shadow} transparent depthWrite={false} />
-      </mesh>
     </>
   )
 }
@@ -598,15 +582,16 @@ export default function Scene() {
   const [ready, setReady] = useState(false)
   return (
     <Canvas flat dpr={[1, 2]} camera={{ position: [0, 0, 13], fov: 22.5, near: 1, far: 40 }} aria-hidden="true">
-      <ambientLight intensity={1.75} />
-      <directionalLight position={[-3, 5, 8]} intensity={0.5} />
+      {/* One soft light from the upper left that fades out towards the card's far corner */}
+      <ambientLight intensity={0.15} />
+      <spotLight position={[-4, 6, 8]} angle={0.23} penumbra={1} decay={0} intensity={3.6} />
       <Physics gravity={[0, -GRAVITY, 0]} timeStep={STEP} interpolate updatePriority={-50} paused={!ready}>
         <Badge />
       </Physics>
       {!ready && <Warmup onReady={() => setReady(true)} />}
       {/* Diagonal strips slide across the gloss as the card swings */}
-      <Environment resolution={512} frames={1} environmentIntensity={0.4}>
-        <color attach="background" args={['#0c0d0e']} />
+      <Environment resolution={512} frames={1} environmentIntensity={0.25}>
+        <color attach="background" args={['#0d0d0d']} />
         <Lightformer intensity={2} position={[0, -1, 5]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.12, 1]} />
         <Lightformer intensity={3} position={[-1, -1, 1]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.1, 1]} />
         <Lightformer intensity={3} position={[1, 1, 1]} rotation={[0, 0, Math.PI / 3]} scale={[100, 0.1, 1]} />

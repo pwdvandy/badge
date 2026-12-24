@@ -297,7 +297,7 @@ function Badge() {
     const { rawSet, handle } = hinge.current
     rawSet.jointSetLimits(handle, 0, 0, PLAY)
     rawSet.jointSetLimits(handle, 5, -0.5, 0.5)
-  }, [hinge])
+  }) // on every render, because a hot reload rebuilds the joint without its limits and the card would fall off
 
   const drag = () => {
     const { v, hook, q, turn, euler } = tmp

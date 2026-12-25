@@ -5,7 +5,7 @@ export const profile = {
   name: 'Tomáš Boďa',
   role: 'Software developer',
   location: 'Trnava, Slovakia',
-  about: "I'm a developer who loves bold design and modern technology. Better at building than writing bios, so let's connect.",
+  about: "A developer who loves bold design and modern technology. Better at building than writing bios, so let's connect.",
   // Not on the card. For search results, link previews, chatbots and screen readers.
   description: 'Software developer in Trnava, Slovakia. I build web and mobile apps with TypeScript, React and Swift.',
   skills: ['TypeScript', 'JavaScript', 'HTML', 'CSS', 'React', 'Swift', 'SwiftUI'],

@@ -91,4 +91,5 @@ const rapierWasm = {
   },
 }
 
-export default defineConfig({ plugins: [react(), page, preload, rapierWasm] })
+// One page and no router, so 'mpa' makes missing files a 404. The default answers with index.html, which Lighthouse reads as a broken llms.txt.
+export default defineConfig({ appType: 'mpa', plugins: [react(), page, preload, rapierWasm] })

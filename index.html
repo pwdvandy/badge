@@ -4,8 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <title>Tomas Boda</title>
+    <!-- vite.config.js adds the title, the description and the tags for link previews -->
     <link rel="icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
     <!-- Inline, so the logo starts drawing before any other file has loaded -->
     <style>
       html { background: #000000; }
@@ -27,9 +29,13 @@
       }
       @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0.5; } }
     </style>
+    <noscript><style>#intro { display: none !important; } .details { clip-path: none !important; pointer-events: auto !important; }</style></noscript>
   </head>
   <body>
-    <div id="root"></div>
+    <main>
+      <!--details-->
+      <div id="root"></div>
+    </main>
     <!-- Same path as public/logo.svg. pathLength makes the outer outline 1 long, the holes in the B are the rest. -->
     <div id="intro" aria-hidden="true">
       <svg viewBox="0 0 98 66">

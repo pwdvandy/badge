@@ -16,6 +16,7 @@ export const profile = {
     { label: 'GitHub', icon: 'github', url: 'https://github.com/pwdvandy' },
     { label: 'LinkedIn', icon: 'linkedin', url: 'https://www.linkedin.com/in/tomas-boda/' },
     { label: 'X', icon: 'x', url: 'https://x.com/pwdvandy' },
+    // The QR code on the back opens this too. It doesn't follow changes here, so make a new one in qr.js.
     { label: 'Email', icon: 'email', url: 'mailto:tomasboda.dev@gmail.com' },
   ],
 }

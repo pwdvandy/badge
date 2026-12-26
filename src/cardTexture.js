@@ -1,5 +1,6 @@
 import { CanvasTexture, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 import { profile } from './profile.js'
+import { QR_PATH, QR_SIZE } from './qr.js'
 
 const WHITE = '#ffffff'
 const DIM = '#c4c4c4' // small print
@@ -178,10 +179,19 @@ function drawBack(logo) {
   const [c, g] = canvas(W, H)
   g.fillStyle = BLACK
   g.fillRect(0, 0, W, H)
+  // White on the card itself. Phone cameras read light codes on dark, but some older scanner apps don't.
+  const unit = 28 // whole pixels, so no seams show between the squares
+  g.translate((W - QR_SIZE * unit) / 2, (H - QR_SIZE * unit) / 2)
+  g.scale(unit, unit)
+  g.fillStyle = WHITE
+  g.fill(new Path2D(QR_PATH))
   if (logo) {
-    const w = W / 2
-    const h = (w * logo.height) / logo.width
-    g.drawImage(logo, (W - w) / 2, (H - h) / 2, w, h)
+    g.translate(QR_SIZE / 2, QR_SIZE / 2)
+    // Clear a space for the logo. Much bigger and the code stops scanning.
+    g.fillStyle = BLACK
+    g.fillRect(-5.5, -4.5, 11, 9)
+    const [w, h] = [9, (9 * logo.height) / logo.width]
+    g.drawImage(logo, -w / 2, -h / 2, w, h)
   }
   return toTexture(c)
 }

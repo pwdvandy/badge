@@ -37,12 +37,16 @@ export const links = socials.map((s, i) => ({
   style: { left: `${(iconX(i) / W) * 100}%`, top: `${(ICON_Y / H) * 100}%`, width: `${(ICON_STEP / W) * 100}%` },
 }))
 
-/** Social link under a point in card-local units, or undefined. */
+/** Radius of the circle behind a social icon, in card-local units. */
+export const ICON_SIZE = (ICON_R / W) * CARD_W
+
+/** Social link under a point in card-local units, with the centre of its circle, or undefined. */
 export function socialAt(x, y) {
   const px = (x / CARD_W + 0.5) * W
   const py = (0.5 - y / CARD_H) * H
   // Hit area is wider than the drawn circle so it stays tappable on phones.
-  return socials.find((_, i) => Math.hypot(px - iconX(i), py - ICON_Y) < ICON_STEP / 2)
+  const i = socials.findIndex((_, n) => Math.hypot(px - iconX(n), py - ICON_Y) < ICON_STEP / 2)
+  return socials[i] && { ...socials[i], x: (iconX(i) / W - 0.5) * CARD_W, y: (0.5 - ICON_Y / H) * CARD_H }
 }
 
 function canvas(w, h) {

@@ -10,7 +10,7 @@ import {
   CuboidCollider, Physics, RigidBody,
   useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint,
 } from '@react-three/rapier'
-import { BLACK, CARD_H, CARD_W, makeTextures, socialAt } from './cardTexture.js'
+import { BLACK, CARD_H, CARD_W, ICON_SIZE, makeTextures, socialAt } from './cardTexture.js'
 import { drawIntro, endIntro } from './intro.js'
 import { createStrap, moveStrap } from './strap.js'
 
@@ -52,6 +52,7 @@ const NECK = JOINT + RING_TOP + FOLD // from the joint up to where the plain str
 const STRAP_LENGTH = LENGTH - NECK
 const SLACK = 1.01 // the drawn strap is this much longer than the rope, so it can curve a little in a swing
 const UP = new Vector3(0, 1, 0)
+const HALF_TURN = new Quaternion(0, 1, 0, 0)
 const TAP_PX = 8
 const GRAVITY = 40
 const HOOK_FRICTION = 0.9 // share of the clasp's own rocking that is lost each physics step
@@ -59,6 +60,8 @@ const STEP = 1 / 60 // seconds per physics step
 const CAMERA_Z = 13
 const VIEW_H = 5.172 // how much of the scene fits in the window's height
 const LIFT = 4.4 // how far above its resting place everything starts, enough to hide the card
+const THROW_STEPS = 5 // a throw is as fast as the card was over this many physics steps, so a short stall before letting go doesn't stop it
+const FADE = 120 // ms to fade out, and in again, when a flip can't spin
 const MAX_SPEED = 10 // of a card that was let go, enough to swing it a little over one unit higher
 
 function roundedRect(w, h, r) {
@@ -247,12 +250,16 @@ function Badge() {
   const top = useRef(), hookEnd = useRef()
   const ringEnd = useRef(), strapEnd = useRef(), cardView = useRef()
   const [grab, setGrab] = useState(null) // grabbed point in the card's own space while dragging
-  const press = useRef(null)
+  const press = useRef(null) // the one pointer that holds the card, others are ignored
+  const glow = useRef(), glowView = useRef() // material and mesh of the light on a pressed link
+  const trail = useRef([]) // where the card was in the last few steps of a drag
+  const thrown = useRef(null) // speed to let the card go with
+  const fading = useRef() // timer of a flip that fades
   const flipped = useRef(false)
   const touched = useRef(false)
   const reach = useRef(REACH) // eases down to REACH, because a hanging card stretches the strap a little further
-  // The pointer in the last frame and in this one, and how far the physics is behind this frame
-  const [aim] = useState(() => ({ from: new Vector2(), to: new Vector2(), at: new Vector2(), delta: STEP, behind: 0 }))
+  // The holding pointer now, in the last frame and in this one, and how far the physics is behind this frame
+  const [aim] = useState(() => ({ now: new Vector2(), from: new Vector2(), to: new Vector2(), at: new Vector2(), delta: STEP, behind: 0 }))
   const fall = useRef(0) // speed of the strap's top end on its way back down
   const geo = useMemo(cardGeometry, [])
   const strapGeo = useMemo(strapGeometry, [])
@@ -305,6 +312,8 @@ function Badge() {
 
   const drag = () => {
     const { v, hook, q, turn, euler } = tmp
+    trail.current.push(card.current.translation())
+    if (trail.current.length > THROW_STEPS) trail.current.shift()
     // A frame can run no physics step, or two. Each step follows the pointer to where it was at the step's own time.
     // Going all the way in the first step would stop the card dead in the second, and that shakes the clasp.
     const t = Math.min(1, Math.max(0, 1 - aim.behind / aim.delta))
@@ -333,6 +342,10 @@ function Badge() {
     aim.behind -= STEP
     if (!anchor.current || !card.current || !clasp.current) return
     if (grab) drag()
+    else if (thrown.current && card.current.isDynamic()) {
+      card.current.setLinvel(thrown.current, true)
+      thrown.current = null
+    }
     // Friction where the hook holds the card. Without it the light clasp rattles between the two after a drop.
     clasp.current.setAngvel(tmp.v.copy(clasp.current.angvel()).lerp(card.current.angvel(), HOOK_FRICTION), true)
     // Raise the strap's hidden top end when the card is lifted. A slack strap would fold down through the clasp and card.
@@ -370,15 +383,16 @@ function Badge() {
   })
 
   // Runs before the physics (priority -50). `behind` copies the physics' own private count of the time it has yet to step.
-  useFrame(({ pointer }, delta) => {
+  useFrame((_, delta) => {
     aim.from.copy(aim.to)
-    aim.to.copy(pointer)
+    aim.to.copy(aim.now)
     aim.delta = delta
     if (!isPaused) aim.behind += Math.min(delta, 0.5)
   }, -100)
 
   useFrame((_, delta) => {
     if (!card.current) return
+    if (!press.current?.link || press.current.dragging) glow.current.opacity *= Math.exp(-12 * delta)
     const { v, end: topEnd, start, side, wide, axis, fold, prev, tan, q } = tmp
     top.current.getWorldPosition(topEnd)
 
@@ -440,16 +454,26 @@ function Badge() {
   const onPointerDown = (e) => {
     if (e.button) return
     e.stopPropagation()
+    if (press.current) return
     e.target.setPointerCapture(e.pointerId)
-    press.current = { x: e.clientX, y: e.clientY, link: linkAt(e) }
+    const link = linkAt(e)
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, link }
+    if (link) {
+      glowView.current.position.set(link.x, link.y, DEPTH / 2 + 0.004)
+      glow.current.opacity = 0.25
+    }
     cursor('grabbing')
   }
   const onPointerMove = (e) => {
     const p = press.current
     if (!p) return cursor(linkAt(e) ? 'pointer' : 'grab')
+    if (p.id !== e.pointerId) return
+    aim.now.copy(e.pointer)
     // Pick the card up only once the pointer has really moved, so a tap leaves it hanging where it is.
     if (p.dragging || Math.hypot(e.clientX - p.x, e.clientY - p.y) <= TAP_PX) return
     p.dragging = touched.current = true
+    trail.current = []
+    thrown.current = null
     aim.to.copy(e.pointer) // so the first step doesn't aim at where the pointer was before the pick-up
     const centre = card.current.translation()
     const turn = tmp.turn.copy(card.current.rotation())
@@ -462,18 +486,49 @@ function Badge() {
     setGrab(point.applyQuaternion(turn.invert()))
   }
   const release = () => {
+    const [first] = trail.current
+    if (press.current.dragging && first) {
+      thrown.current = new Vector3()
+      if (!calm) thrown.current.copy(card.current.translation()).sub(first).divideScalar(trail.current.length * STEP)
+    }
     press.current = null
     setGrab(null)
     cursor('grab')
   }
+  // Also when the browser takes the touch away, which React Three Fiber doesn't tell the card about
+  useEffect(() => {
+    const onLost = (e) => { if (press.current?.id === e.pointerId) release() }
+    gl.domElement.addEventListener('lostpointercapture', onLost)
+    return () => gl.domElement.removeEventListener('lostpointercapture', onLost)
+  }, [gl])
+
+  // Reduced motion: fade out, turn the card while it can't be seen, fade back in. Another tap on the way just changes the side.
+  const fadeFlip = () => {
+    const { style } = gl.domElement
+    style.transition = `opacity ${FADE}ms`
+    style.opacity = 0
+    clearTimeout(fading.current)
+    fading.current = setTimeout(() => {
+      const { x, y, z, w } = card.current.rotation()
+      const front = w * w + z * z > x * x + y * y
+      if (front === flipped.current) {
+        // The clasp turns with the card, around the same axis, so the joint between them stays as it was
+        for (const body of [card.current, clasp.current]) {
+          body.setRotation(tmp.q.copy(body.rotation()).multiply(HALF_TURN), true)
+        }
+      }
+      style.opacity = 1
+    }, FADE)
+  }
   const onPointerUp = (e) => {
     const p = press.current
-    if (!p) return
+    if (p?.id !== e.pointerId) return
     e.target.releasePointerCapture(e.pointerId)
     release()
     if (p.dragging) return
     if (p.link) return openLink(p.link.url)
     flipped.current = !flipped.current
+    if (calm) return fadeFlip()
     card.current.setAngvel({ x: 0, y: 5, z: 0 }, true)
   }
 
@@ -494,8 +549,8 @@ function Badge() {
       <RigidBody
         ref={card}
         {...link}
-        linearDamping={0.6}
-        angularDamping={2}
+        linearDamping={calm ? 6 : 0.6} // reduced motion: it returns to rest without swinging past it
+        angularDamping={calm ? 9 : 2}
         type={grab ? 'kinematicPosition' : 'dynamic'}
         position={[hx + cx, hy + cy, cz]}
         quaternion={pose}
@@ -505,7 +560,6 @@ function Badge() {
           ref={cardView}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
-          onPointerCancel={release}
           onPointerMove={onPointerMove}
           onPointerOut={() => !press.current && cursor('')}
         >
@@ -530,6 +584,11 @@ function Badge() {
               </mesh>
             </group>
           ))}
+          {/* Always drawn, so its shader is ready before the first press */}
+          <mesh ref={glowView} raycast={() => null}>
+            <circleGeometry args={[ICON_SIZE, 48]} />
+            <meshBasicMaterial ref={glow} transparent opacity={0} depthWrite={false} />
+          </mesh>
         </group>
       </RigidBody>
 

@@ -1,7 +1,7 @@
 // What the page says about you. The line about web and mobile applications is in vite.config.js.
 export const profile = {
   // The site's address, like 'https://example.com'. Most apps show no picture in link previews without it.
-  site: '',
+  site: 'https://tomasboda.me',
   name: 'Tomáš Boďa',
   role: 'Software developer',
   location: 'Trnava, Slovakia',

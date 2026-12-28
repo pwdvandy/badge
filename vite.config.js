@@ -47,7 +47,7 @@ const page = {
         meta('property', 'og:title', profile.name),
         meta('property', 'og:description', profile.description),
         meta('property', 'og:site_name', profile.name),
-        meta('property', 'og:image', `${site}/og.png`),
+        meta('property', 'og:image', `${site}/og.jpg`),
         meta('property', 'og:image:width', '1200'),
         meta('property', 'og:image:height', '630'),
         meta('property', 'og:image:alt', `${profile.name} logo`),

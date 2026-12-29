@@ -12,6 +12,7 @@ import {
 } from '@react-three/rapier'
 import { BLACK, CARD_H, CARD_W, ICON_SIZE, makeTextures, socialAt } from './cardTexture.js'
 import { drawIntro, endIntro } from './intro.js'
+import { previewLink } from './linkPreview.js'
 import { createStrap, moveStrap } from './strap.js'
 
 const textures = await makeTextures((done) => drawIntro(0.5 + done * 0.35))
@@ -462,11 +463,16 @@ function Badge() {
       glowView.current.position.set(link.x, link.y, DEPTH / 2 + 0.004)
       glow.current.opacity = 0.25
     }
+    previewLink(undefined, e)
     cursor('grabbing')
   }
   const onPointerMove = (e) => {
     const p = press.current
-    if (!p) return cursor(linkAt(e) ? 'pointer' : 'grab')
+    if (!p) {
+      const link = linkAt(e)
+      previewLink(link, e)
+      return cursor(link ? 'pointer' : 'grab')
+    }
     if (p.id !== e.pointerId) return
     aim.now.copy(e.pointer)
     // Pick the card up only once the pointer has really moved, so a tap leaves it hanging where it is.
@@ -561,7 +567,10 @@ function Badge() {
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerMove={onPointerMove}
-          onPointerOut={() => !press.current && cursor('')}
+          onPointerOut={(e) => {
+            previewLink(undefined, e)
+            if (!press.current) cursor('')
+          }}
         >
           {/* Two matte layers around a core, barely lighter than the faces for a faint outline.
               Only the flat faces catch the pointer: testing every triangle on each move makes dragging lag on phones. */}

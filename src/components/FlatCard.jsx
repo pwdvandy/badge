@@ -1,9 +1,9 @@
-import { drawFlat, links } from './cardTexture.js'
-import { hidePreview, showPreview } from './linkPreview.js'
+import { hidePreview, showPreview } from '../page/linkPreview.js'
+import { drawFlat } from '../textures/cardFaces.js'
+import { links } from '../textures/cardLayout.js'
 
 const face = await drawFlat()
 
-// The badge's front as a still picture, for browsers that can't run the 3D one.
 export default function FlatCard() {
   return (
     <div className="flat">
@@ -13,7 +13,6 @@ export default function FlatCard() {
             el?.replaceChildren(face)
           }}
         />
-        {/* Mouse and touch only. Keyboards and screen readers get the links in the HTML. */}
         {links.map((l) => (
           <a
             key={l.label}

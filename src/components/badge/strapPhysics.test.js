@@ -1,7 +1,7 @@
 import assert from 'node:assert'
 import { test } from 'vite-plus/test'
 import { Matrix4, Vector3 } from 'three'
-import { createStrap, moveStrap } from './strap.js'
+import { createStrap, moveStrap } from './strapPhysics.js'
 
 const SLACK_HEIGHT = 1.5
 const LIFT_PER_FRAME = 0.05

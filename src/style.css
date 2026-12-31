@@ -62,7 +62,6 @@ canvas {
   color: var(--text);
 }
 
-/* Flat card in the middle, for when the 3D one can't load */
 .flat {
   position: absolute;
   inset: 0;
@@ -75,14 +74,13 @@ canvas {
 }
 .flat-card {
   position: relative;
-  width: min(86vw, 45svh); /* the 3D card is about 37svh wide, but this one has no strap to leave room for */
+  width: min(86vw, 45svh);
 }
 .flat canvas {
   display: block;
   width: 100%;
   border-radius: 5% / 3.5%;
 }
-/* The hole for the clasp, in the same place as on the 3D card */
 .flat-card::after {
   content: '';
   position: absolute;
@@ -104,7 +102,6 @@ canvas {
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
-/* Lights up the drawn circle, which is smaller than the link */
 .flat a:active {
   background: radial-gradient(closest-side, rgb(255 255 255 / 0.25) 78%, transparent 78%);
 }

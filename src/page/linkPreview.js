@@ -1,4 +1,4 @@
-import { icons } from './cardTexture.js'
+import { icons } from '../textures/icons.js'
 
 const COLLAPSED_SIZE = 10
 const CURSOR_GAP = 18

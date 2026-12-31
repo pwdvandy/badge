@@ -4,11 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <!-- vite.config.js adds the title, the description and the tags for link previews -->
     <link rel="icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
-    <!-- Inline, so the logo starts drawing before any other file has loaded -->
     <style>
       html {
         background: #000000;
@@ -39,7 +37,6 @@
         stroke-dasharray: 1;
       }
       @media (prefers-reduced-motion: no-preference) {
-        /* Half the outline at most, ever slower, while the scripts download. src/intro.js draws the rest as the card loads. */
         #intro path {
           fill-opacity: 0;
           animation: draw 8s cubic-bezier(0.1, 0.7, 0.3, 1) both;
@@ -71,7 +68,6 @@
       <!--details-->
       <div id="root"></div>
     </main>
-    <!-- Same path as public/logo.svg. pathLength makes the outer outline 1 long, the holes in the B are the rest. -->
     <div id="intro" aria-hidden="true">
       <svg viewBox="0 0 98 66">
         <path

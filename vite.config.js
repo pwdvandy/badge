@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vite-plus'
 import react from '@vitejs/plugin-react'
 import { profile } from './src/profile.js'
 
@@ -92,4 +92,9 @@ const rapierWasm = {
 }
 
 // One page and no router, so 'mpa' makes missing files a 404. The default answers with index.html, which Lighthouse reads as a broken llms.txt.
-export default defineConfig({ appType: 'mpa', plugins: [react(), page, preload, rapierWasm] })
+export default defineConfig({
+  appType: 'mpa',
+  plugins: [react(), page, preload, rapierWasm],
+  fmt: { singleQuote: true, semi: false, printWidth: 200 },
+  lint: { categories: { correctness: 'error' } },
+})

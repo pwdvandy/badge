@@ -12,7 +12,7 @@ import {
 } from '@react-three/rapier'
 import { BLACK, CARD_H, CARD_W, ICON_SIZE, makeTextures, socialAt } from './cardTexture.js'
 import { drawIntro, endIntro } from './intro.js'
-import { previewLink } from './linkPreview.js'
+import { hidePreview, showPreview } from './linkPreview.js'
 import { createStrap, moveStrap } from './strap.js'
 
 const textures = await makeTextures((done) => drawIntro(0.5 + done * 0.35))
@@ -463,14 +463,15 @@ function Badge() {
       glowView.current.position.set(link.x, link.y, DEPTH / 2 + 0.004)
       glow.current.opacity = 0.25
     }
-    previewLink(undefined, e)
+    hidePreview()
     cursor('grabbing')
   }
   const onPointerMove = (e) => {
     const p = press.current
     if (!p) {
       const link = linkAt(e)
-      previewLink(link, e)
+      if (link) showPreview(link, e)
+      else hidePreview()
       return cursor(link ? 'pointer' : 'grab')
     }
     if (p.id !== e.pointerId) return
@@ -567,8 +568,8 @@ function Badge() {
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerMove={onPointerMove}
-          onPointerOut={(e) => {
-            previewLink(undefined, e)
+          onPointerOut={() => {
+            hidePreview()
             if (!press.current) cursor('')
           }}
         >

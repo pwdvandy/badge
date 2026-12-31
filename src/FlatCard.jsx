@@ -1,5 +1,5 @@
 import { drawFlat, links } from './cardTexture.js'
-import { previewLink } from './linkPreview.js'
+import { hidePreview, showPreview } from './linkPreview.js'
 
 const face = await drawFlat()
 
@@ -18,9 +18,9 @@ export default function FlatCard() {
             rel="noopener"
             tabIndex={-1}
             style={l.style}
-            onPointerMove={(e) => previewLink(l, e)}
-            onPointerDown={(e) => previewLink(undefined, e)}
-            onPointerLeave={(e) => previewLink(undefined, e)}
+            onPointerMove={(e) => showPreview(l, e)}
+            onPointerDown={hidePreview}
+            onPointerLeave={hidePreview}
           />
         ))}
       </div>

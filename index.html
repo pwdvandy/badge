@@ -4,13 +4,13 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <!-- vite.config.js adds the title, the description and the tags for link previews -->
     <link rel="icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/src/style.css" />
-    <!-- Inline, so the logo starts drawing before any other file has loaded -->
     <style>
-      html { background: #000000; }
+      html {
+        background: #000000;
+      }
       #intro {
         position: fixed;
         inset: 0;
@@ -18,28 +18,63 @@
         place-items: center;
         background: #000000;
         pointer-events: none;
-        transition: opacity 0.25s, visibility 0.25s;
+        transition:
+          opacity 0.25s,
+          visibility 0.25s;
       }
-      #intro.done { opacity: 0; visibility: hidden; }
-      #intro svg { width: 120px; overflow: visible; }
-      #intro path { fill: #ffffff; stroke: #ffffff; stroke-width: 0.8; stroke-dasharray: 1; }
+      #intro.done {
+        opacity: 0;
+        visibility: hidden;
+      }
+      #intro svg {
+        width: 120px;
+        overflow: visible;
+      }
+      #intro path {
+        fill: #ffffff;
+        stroke: #ffffff;
+        stroke-width: 0.8;
+        stroke-dasharray: 1;
+      }
       @media (prefers-reduced-motion: no-preference) {
-        /* Half the outline at most, ever slower, while the scripts download. src/intro.js draws the rest as the card loads. */
-        #intro path { fill-opacity: 0; animation: draw 8s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+        #intro path {
+          fill-opacity: 0;
+          animation: draw 8s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+        }
       }
-      @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0.5; } }
+      @keyframes draw {
+        from {
+          stroke-dashoffset: 1;
+        }
+        to {
+          stroke-dashoffset: 0.5;
+        }
+      }
     </style>
-    <noscript><style>#intro { display: none !important; } .details { clip-path: none !important; pointer-events: auto !important; }</style></noscript>
+    <noscript
+      ><style>
+        #intro {
+          display: none !important;
+        }
+        .details {
+          clip-path: none !important;
+          pointer-events: auto !important;
+        }
+      </style></noscript
+    >
   </head>
   <body>
     <main>
       <!--details-->
       <div id="root"></div>
     </main>
-    <!-- Same path as public/logo.svg. pathLength makes the outer outline 1 long, the holes in the B are the rest. -->
     <div id="intro" aria-hidden="true">
       <svg viewBox="0 0 98 66">
-        <path pathLength="1.2465" fill-rule="evenodd" d="M45.8417 14.3182H37.2017L28.7642 65.4545H11.25L19.6875 14.3182H0L2.42898 0H76.5994C81.5852 0 85.6655 0.671166 88.8402 2.0135C92.0362 3.35582 94.2947 5.25213 95.6158 7.70241C96.9581 10.1527 97.3523 13.0398 96.7983 16.3636C96.3722 18.75 95.456 20.934 94.0497 22.9155C92.6648 24.8757 90.907 26.5376 88.7763 27.9013C86.6669 29.2436 84.3125 30.1705 81.7131 30.6818L81.5852 31.321C84.3977 31.4063 86.848 32.1094 88.9361 33.4304C91.0241 34.7301 92.5582 36.5412 93.5384 38.8636C94.5185 41.1648 94.7528 43.8494 94.2415 46.9176C93.6449 50.4972 92.1854 53.6825 89.8629 56.4737C87.5405 59.2649 84.5256 61.4595 80.8182 63.0575C77.1108 64.6555 72.8921 65.4545 68.1619 65.4545H37.3523L45.8417 14.3182ZM65.8608 51.2642H57.5511L59.7244 37.4574H68.2898C70.1222 37.4574 71.6456 37.7344 72.8601 38.2884C74.0746 38.8423 74.9375 39.652 75.4489 40.7173C75.9602 41.7827 76.0881 43.0824 75.8324 44.6165C75.5128 46.7898 74.5007 48.4411 72.7962 49.5703C71.1129 50.6996 68.8011 51.2642 65.8608 51.2642ZM68.929 26.4631H61.642L63.6875 13.9347H71.2301C73.4034 13.9347 75.1293 14.4673 76.4077 15.5327C77.7074 16.598 78.1974 18.1534 77.8778 20.1989C77.6648 21.5199 77.1428 22.6491 76.3118 23.5866C75.4808 24.5241 74.4261 25.2379 73.1477 25.728C71.8693 26.218 70.4631 26.4631 68.929 26.4631Z" />
+        <path
+          pathLength="1.2465"
+          fill-rule="evenodd"
+          d="M45.8417 14.3182H37.2017L28.7642 65.4545H11.25L19.6875 14.3182H0L2.42898 0H76.5994C81.5852 0 85.6655 0.671166 88.8402 2.0135C92.0362 3.35582 94.2947 5.25213 95.6158 7.70241C96.9581 10.1527 97.3523 13.0398 96.7983 16.3636C96.3722 18.75 95.456 20.934 94.0497 22.9155C92.6648 24.8757 90.907 26.5376 88.7763 27.9013C86.6669 29.2436 84.3125 30.1705 81.7131 30.6818L81.5852 31.321C84.3977 31.4063 86.848 32.1094 88.9361 33.4304C91.0241 34.7301 92.5582 36.5412 93.5384 38.8636C94.5185 41.1648 94.7528 43.8494 94.2415 46.9176C93.6449 50.4972 92.1854 53.6825 89.8629 56.4737C87.5405 59.2649 84.5256 61.4595 80.8182 63.0575C77.1108 64.6555 72.8921 65.4545 68.1619 65.4545H37.3523L45.8417 14.3182ZM65.8608 51.2642H57.5511L59.7244 37.4574H68.2898C70.1222 37.4574 71.6456 37.7344 72.8601 38.2884C74.0746 38.8423 74.9375 39.652 75.4489 40.7173C75.9602 41.7827 76.0881 43.0824 75.8324 44.6165C75.5128 46.7898 74.5007 48.4411 72.7962 49.5703C71.1129 50.6996 68.8011 51.2642 65.8608 51.2642ZM68.929 26.4631H61.642L63.6875 13.9347H71.2301C73.4034 13.9347 75.1293 14.4673 76.4077 15.5327C77.7074 16.598 78.1974 18.1534 77.8778 20.1989C77.6648 21.5199 77.1428 22.6491 76.3118 23.5866C75.4808 24.5241 74.4261 25.2379 73.1477 25.728C71.8693 26.218 70.4631 26.4631 68.929 26.4631Z"
+        />
       </svg>
     </div>
     <script type="module" src="/src/main.jsx"></script>

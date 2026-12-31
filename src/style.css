@@ -83,16 +83,17 @@ canvas { touch-action: none; }
 }
 .flat mark { background: none; color: var(--text); font-weight: 700; }
 
-/* Where a link goes, above the cursor. src/linkPreview.js moves and sizes it. */
 .link-preview {
+  --radius: 16px;
+  --padding: 6px;
   position: fixed;
   z-index: 2;
   top: 0;
   left: 0;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: #0a0a0a;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 12px 32px rgb(0 0 0 / 0.6); /* the card behind it is dark too */
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 12px 32px rgb(0 0 0 / 0.6);
   opacity: 0;
   pointer-events: none;
 }
@@ -103,7 +104,7 @@ canvas { touch-action: none; }
   width: max-content;
   min-width: 176px;
   max-width: calc(100vw - 16px);
-  padding: 6px;
+  padding: var(--padding);
   transform: translateX(-50%);
 }
 .link-preview svg {
@@ -111,7 +112,7 @@ canvas { touch-action: none; }
   width: 100%;
   height: 92px;
   padding: 26px;
-  border-radius: 10px; /* the window's, less the padding */
+  border-radius: calc(var(--radius) - var(--padding));
   background: #242424;
 }
 .link-preview p { margin: 0; padding: 10px 8px 6px; font-size: 14px; line-height: 1.35; }

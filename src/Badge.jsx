@@ -1,15 +1,27 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, DoubleSide, EllipseCurve, Euler, ExtrudeGeometry, LatheGeometry,
-  Matrix4, MeshStandardMaterial, Path, Quaternion, Shape, ShapeGeometry, TubeGeometry, Vector2, Vector3,
+  BufferAttribute,
+  BufferGeometry,
+  CatmullRomCurve3,
+  DoubleSide,
+  EllipseCurve,
+  Euler,
+  ExtrudeGeometry,
+  LatheGeometry,
+  Matrix4,
+  MeshStandardMaterial,
+  Path,
+  Quaternion,
+  Shape,
+  ShapeGeometry,
+  TubeGeometry,
+  Vector2,
+  Vector3,
 } from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
-import {
-  CuboidCollider, Physics, RigidBody,
-  useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint,
-} from '@react-three/rapier'
+import { CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useImpulseJoint, useRapier, useRopeJoint } from '@react-three/rapier'
 import { BLACK, CARD_H, CARD_W, ICON_SIZE, makeTextures, socialAt } from './cardTexture.js'
 import { drawIntro, endIntro } from './intro.js'
 import { hidePreview, showPreview } from './linkPreview.js'
@@ -91,7 +103,12 @@ function cardShape(inset = 0) {
 function slab(shape, thickness, bevel = BEVEL) {
   const depth = thickness - 2 * bevel
   return new ExtrudeGeometry(shape, {
-    depth, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 5, curveSegments: 24,
+    depth,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelOffset: -bevel,
+    bevelSegments: 5,
+    curveSegments: 24,
   }).translate(0, 0, -depth / 2)
 }
 
@@ -121,8 +138,15 @@ function foldGeometry() {
   profile.bezierCurveTo(0.044, 0.08, 0.016, 0.12, 0.014, FOLD_H)
   profile.closePath()
   const g = new ExtrudeGeometry(profile, {
-    depth: w - 0.016, bevelSize: 0.006, bevelThickness: 0.008, bevelOffset: -0.006, bevelSegments: 3, curveSegments: 24,
-  }).translate(0, 0, -w / 2 + 0.008).rotateY(Math.PI / 2)
+    depth: w - 0.016,
+    bevelSize: 0.006,
+    bevelThickness: 0.008,
+    bevelOffset: -0.006,
+    bevelSegments: 3,
+    curveSegments: 24,
+  })
+    .translate(0, 0, -w / 2 + 0.008)
+    .rotateY(Math.PI / 2)
   const { position, uv } = g.attributes
   for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / w + 0.5, position.getY(i) / FOLD_H)
   return toCreasedNormals(g, 0.7)
@@ -148,7 +172,10 @@ function ringGeometry() {
     const t = c.y < 0.1 ? Math.max(0, 1 - Math.abs(c.x) / 0.13) : 0
     for (let j = 0; j <= around; j++) {
       const k = i * (around + 1) + j
-      v.fromBufferAttribute(position, k).sub(c).multiplyScalar(1 + 0.7 * t * t).add(c)
+      v.fromBufferAttribute(position, k)
+        .sub(c)
+        .multiplyScalar(1 + 0.7 * t * t)
+        .add(c)
       position.setXYZ(k, v.x, v.y, v.z)
     }
   }
@@ -159,9 +186,17 @@ function ringGeometry() {
 // own circle, because averaged ones smear the reflections across the flat parts.
 function cast(shape, thickness, bevel) {
   const flat = thickness / 2 - bevel
-  const g = toCreasedNormals(new ExtrudeGeometry(shape, {
-    depth: 2 * flat, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 12, curveSegments: 48,
-  }).translate(0, 0, -flat), 0.7)
+  const g = toCreasedNormals(
+    new ExtrudeGeometry(shape, {
+      depth: 2 * flat,
+      bevelSize: bevel,
+      bevelThickness: bevel,
+      bevelOffset: -bevel,
+      bevelSegments: 12,
+      curveSegments: 48,
+    }).translate(0, 0, -flat),
+    0.7,
+  )
   const { position, normal } = g.attributes
   for (let i = 0; i < position.count; i++) {
     const z = position.getZ(i)
@@ -189,20 +224,52 @@ function claspGeometry() {
   const body = new Shape()
   body.moveTo(-0.06, -0.08)
   body.lineTo(0.06, -0.08)
-  body.splineThru(at([[0.068, -0.17], [0.09, -0.27], [0.122, -0.38], [outer, cy]]))
+  body.splineThru(
+    at([
+      [0.068, -0.17],
+      [0.09, -0.27],
+      [0.122, -0.38],
+      [outer, cy],
+    ]),
+  )
   body.absarc(0, cy, outer, 0, 0.12 - Math.PI, true)
   body.absarc(0, cy, inner, 0.3 - Math.PI, 0, false)
-  body.splineThru(at([[0.064, -0.43], [0.04, -0.388], [0, -0.358], [-0.045, -0.338]]))
+  body.splineThru(
+    at([
+      [0.064, -0.43],
+      [0.04, -0.388],
+      [0, -0.358],
+      [-0.045, -0.338],
+    ]),
+  )
   body.lineTo(-0.102, -0.3)
-  body.splineThru(at([[-0.086, -0.24], [-0.068, -0.16], [-0.06, -0.08]]))
+  body.splineThru(
+    at([
+      [-0.086, -0.24],
+      [-0.068, -0.16],
+      [-0.06, -0.08],
+    ]),
+  )
 
   // Spring gate between the shield and the hook's tip
   const gate = new Shape()
   gate.moveTo(-0.098, -0.309)
   gate.lineTo(-0.044, -0.345)
-  gate.splineThru(at([[-0.064, -0.4], [-0.073, -0.45], [-0.074, -0.508]]))
+  gate.splineThru(
+    at([
+      [-0.064, -0.4],
+      [-0.073, -0.45],
+      [-0.074, -0.508],
+    ]),
+  )
   gate.lineTo(-0.134, -0.494)
-  gate.splineThru(at([[-0.132, -0.44], [-0.12, -0.375], [-0.098, -0.309]]))
+  gate.splineThru(
+    at([
+      [-0.132, -0.44],
+      [-0.12, -0.375],
+      [-0.098, -0.309],
+    ]),
+  )
 
   // Thumb lever, from the rivet outwards: a slim tab, slightly wider at its round end
   const lever = new Shape()
@@ -213,9 +280,19 @@ function claspGeometry() {
   lever.closePath()
 
   // Eyelet rivet: a raised rim around a dished centre
-  const eyelet = new LatheGeometry(at([
-    [0.038, 0], [0.038, 0.005], [0.035, 0.01], [0.029, 0.012], [0.023, 0.01], [0.019, 0.004], [0.017, -0.004], [0, -0.004],
-  ]).reverse(), 48).rotateX(Math.PI / 2)
+  const eyelet = new LatheGeometry(
+    at([
+      [0.038, 0],
+      [0.038, 0.005],
+      [0.035, 0.01],
+      [0.029, 0.012],
+      [0.023, 0.01],
+      [0.019, 0.004],
+      [0.017, -0.004],
+      [0, -0.004],
+    ]).reverse(),
+    48,
+  ).rotateX(Math.PI / 2)
 
   return {
     boss: turned(0.064, 0.013 - JOINT, 0.05, 0.012),
@@ -246,13 +323,19 @@ function openLink(url) {
 }
 
 function Badge() {
-  const anchor = useRef(), card = useRef(), clasp = useRef()
+  const anchor = useRef(),
+    card = useRef(),
+    clasp = useRef()
   // Drawn objects. Unlike the bodies, these are interpolated between physics steps.
-  const top = useRef(), hookEnd = useRef()
-  const ringEnd = useRef(), strapEnd = useRef(), cardView = useRef()
+  const top = useRef(),
+    hookEnd = useRef()
+  const ringEnd = useRef(),
+    strapEnd = useRef(),
+    cardView = useRef()
   const [grab, setGrab] = useState(null) // grabbed point in the card's own space while dragging
   const press = useRef(null) // the one pointer that holds the card, others are ignored
-  const glow = useRef(), glowView = useRef() // material and mesh of the light on a pressed link
+  const glow = useRef(),
+    glowView = useRef() // material and mesh of the light on a pressed link
   const trail = useRef([]) // where the card was in the last few steps of a drag
   const thrown = useRef(null) // speed to let the card go with
   const fading = useRef() // timer of a flip that fades
@@ -284,15 +367,32 @@ function Badge() {
   const curve = useMemo(() => new CatmullRomCurve3(strap.points), [strap])
   const widths = useMemo(() => new CatmullRomCurve3(strap.wide), [strap])
   // What the strap has to stay in front of, padded by half its width
-  const boxes = useMemo(() => [
-    { x: CARD_W / 2 + STRAP_W / 2, y0: -CARD_H / 2, y1: CARD_H / 2 + 0.05, z: DEPTH / 2 + 0.03 },
-    { x: 0.2 + STRAP_W / 2, y0: -DROP, y1: NECK, z: 0.16, clasp: true },
-  ].map((box) => ({ ...box, inverse: new Matrix4() })), [])
-  const tmp = useMemo(() => ({
-    v: new Vector3(), end: new Vector3(), hook: new Vector3(), axis: new Vector3(), fold: new Vector3(), prev: new Vector3(), tan: new Vector3(),
-    start: new Vector3(), side: new Vector3(), wide: new Vector3(),
-    q: new Quaternion(), turn: new Quaternion(), euler: new Euler(),
-  }), [])
+  const boxes = useMemo(
+    () =>
+      [
+        { x: CARD_W / 2 + STRAP_W / 2, y0: -CARD_H / 2, y1: CARD_H / 2 + 0.05, z: DEPTH / 2 + 0.03 },
+        { x: 0.2 + STRAP_W / 2, y0: -DROP, y1: NECK, z: 0.16, clasp: true },
+      ].map((box) => ({ ...box, inverse: new Matrix4() })),
+    [],
+  )
+  const tmp = useMemo(
+    () => ({
+      v: new Vector3(),
+      end: new Vector3(),
+      hook: new Vector3(),
+      axis: new Vector3(),
+      fold: new Vector3(),
+      prev: new Vector3(),
+      tan: new Vector3(),
+      start: new Vector3(),
+      side: new Vector3(),
+      wide: new Vector3(),
+      q: new Quaternion(),
+      turn: new Quaternion(),
+      euler: new Euler(),
+    }),
+    [],
+  )
 
   // One rope holds the card. The strap that is drawn is simulated on its own, between the rope's two ends.
   useRopeJoint(anchor, clasp, [[0, 0, 0], [0, NECK, 0], STRAP_LENGTH])
@@ -300,10 +400,16 @@ function Badge() {
   // It also slides up and down inside the hook, so a lifted card moves alone until it hits the metal.
   const { rapier, isPaused } = useRapier()
   const { LinY, LinZ, AngX, AngY } = rapier.JointAxesMask
-  const hinge = useImpulseJoint(clasp, card, rapier.JointData.generic(
-    { x: 0, y: -DROP, z: 0 }, { x: 0, y: HOLE_TOP, z: 0 }, { x: 0, y: 1, z: 0 }, // the joint's own x axis points up
-    LinY | LinZ | AngX | AngY,
-  ))
+  const hinge = useImpulseJoint(
+    clasp,
+    card,
+    rapier.JointData.generic(
+      { x: 0, y: -DROP, z: 0 },
+      { x: 0, y: HOLE_TOP, z: 0 },
+      { x: 0, y: 1, z: 0 }, // the joint's own x axis points up
+      LinY | LinZ | AngX | AngY,
+    ),
+  )
   useEffect(() => {
     // Rapier's JS API has no limits for this kind of joint, so set them on the raw one. 0 is LinX, 5 is AngZ.
     const { rawSet, handle } = hinge.current
@@ -446,7 +552,9 @@ function Badge() {
     position.needsUpdate = normal.needsUpdate = uv.needsUpdate = true
   })
 
-  const cursor = (c) => { gl.domElement.style.cursor = c }
+  const cursor = (c) => {
+    gl.domElement.style.cursor = c
+  }
   const linkAt = (e) => {
     const p = e.eventObject.worldToLocal(e.point.clone())
     return p.z > 0 ? socialAt(p.x, p.y) : undefined
@@ -496,7 +604,11 @@ function Badge() {
     const [first] = trail.current
     if (press.current.dragging && first) {
       thrown.current = new Vector3()
-      if (!calm) thrown.current.copy(card.current.translation()).sub(first).divideScalar(trail.current.length * STEP)
+      if (!calm)
+        thrown.current
+          .copy(card.current.translation())
+          .sub(first)
+          .divideScalar(trail.current.length * STEP)
     }
     press.current = null
     setGrab(null)
@@ -504,7 +616,9 @@ function Badge() {
   }
   // Also when the browser takes the touch away, which React Three Fiber doesn't tell the card about
   useEffect(() => {
-    const onLost = (e) => { if (press.current?.id === e.pointerId) release() }
+    const onLost = (e) => {
+      if (press.current?.id === e.pointerId) release()
+    }
     gl.domElement.addEventListener('lostpointercapture', onLost)
     return () => gl.domElement.removeEventListener('lostpointercapture', onLost)
   }, [gl])
@@ -654,7 +768,9 @@ function Warmup({ onReady }) {
   const waited = useRef(0)
   useFrame(({ scene }, delta) => {
     // Draw the parts that are still off screen too, so they are ready before they drop in
-    scene.traverse((o) => { o.frustumCulled = false })
+    scene.traverse((o) => {
+      o.frustumCulled = false
+    })
     smooth.current = delta < 0.04 ? smooth.current + 1 : 0
     waited.current += delta
     if (smooth.current >= 5 || waited.current > 2) onReady()

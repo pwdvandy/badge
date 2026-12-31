@@ -18,8 +18,12 @@ const mono = (size, weight = 500) => `${weight} ${size}px "Geist Mono Variable",
 
 // 24x24 icon paths
 export const icons = {
-  github: { d: 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12' },
-  linkedin: { d: 'M5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM3.555 20.452h3.564V9H3.555zM20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455z' },
+  github: {
+    d: 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12',
+  },
+  linkedin: {
+    d: 'M5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM3.555 20.452h3.564V9H3.555zM20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455z',
+  },
   email: { stroke: true, d: 'M4 4.5h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM2.5 7l9.5 6.5L21.5 7' },
   x: { d: 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z' },
 }
@@ -74,7 +78,9 @@ function fitFont(g, lines, size, minSize, maxW) {
 function wrapText(g, text, x, y, maxW, lineH, maxLines, highlights = [], highlightFont = g.font) {
   // Non-breaking spaces keep each highlighted phrase on one line
   const phrases = highlights.map((p) => p.replaceAll(' ', '\u00a0'))
-  highlights.forEach((p, i) => { text = text.replaceAll(p, phrases[i]) })
+  highlights.forEach((p, i) => {
+    text = text.replaceAll(p, phrases[i])
+  })
   const lines = ['']
   for (const word of text.split(/ +/)) {
     const next = `${lines.at(-1)} ${word}`.trim()
@@ -108,22 +114,27 @@ const SHAPES = [
 ]
 
 function drawShapes(g, top, size) {
-  SHAPES.forEach((row, ry) => row.forEach((shape, rx) => {
-    if (!shape) return
-    const [kind, turns] = shape
-    const h = size / 2
-    g.save()
-    g.translate(rx * size + h, top + ry * size + h)
-    g.rotate((turns * Math.PI) / 2)
-    g.fillStyle = WHITE
-    g.beginPath()
-    if (kind === 'quarter') { g.moveTo(-h, -h); g.arc(-h, -h, size, 0, Math.PI / 2) }
-    if (kind === 'half') g.arc(-h, 0, h, -Math.PI / 2, Math.PI / 2)
-    if (kind === 'dot') g.arc(0, 0, h * 0.6, 0, Math.PI * 2)
-    if (kind === 'bars') for (let i = 0; i < 4; i++) g.rect(-h, -h + (i * size) / 4, size, size / 8)
-    g.fill()
-    g.restore()
-  }))
+  SHAPES.forEach((row, ry) =>
+    row.forEach((shape, rx) => {
+      if (!shape) return
+      const [kind, turns] = shape
+      const h = size / 2
+      g.save()
+      g.translate(rx * size + h, top + ry * size + h)
+      g.rotate((turns * Math.PI) / 2)
+      g.fillStyle = WHITE
+      g.beginPath()
+      if (kind === 'quarter') {
+        g.moveTo(-h, -h)
+        g.arc(-h, -h, size, 0, Math.PI / 2)
+      }
+      if (kind === 'half') g.arc(-h, 0, h, -Math.PI / 2, Math.PI / 2)
+      if (kind === 'dot') g.arc(0, 0, h * 0.6, 0, Math.PI * 2)
+      if (kind === 'bars') for (let i = 0; i < 4; i++) g.rect(-h, -h + (i * size) / 4, size, size / 8)
+      g.fill()
+      g.restore()
+    }),
+  )
 }
 
 function drawFront(logo) {
@@ -251,7 +262,10 @@ function stitch(g, points) {
   g.lineWidth = 9
   g.lineCap = 'round'
   g.setLineDash([22, 18])
-  for (const [color, d] of [['rgb(0 0 0 / 0.5)', 4], ['#4a4a4a', 0]]) {
+  for (const [color, d] of [
+    ['rgb(0 0 0 / 0.5)', 4],
+    ['#4a4a4a', 0],
+  ]) {
     g.strokeStyle = color
     g.beginPath()
     points.forEach(([x, y], i) => (i ? g.lineTo(x + d, y + d) : g.moveTo(x + d, y + d)))
@@ -285,8 +299,14 @@ function drawStrap(logo) {
     }
     g.restore()
   })
-  stitch(g, [[0, 74], [2048, 74]])
-  stitch(g, [[0, 438], [2048, 438]])
+  stitch(g, [
+    [0, 74],
+    [2048, 74],
+  ])
+  stitch(g, [
+    [0, 438],
+    [2048, 438],
+  ])
   const t = toTexture(c)
   t.wrapS = t.wrapT = RepeatWrapping
   return t
@@ -295,9 +315,21 @@ function drawStrap(logo) {
 // Folded strap end, sewn with a box and a cross
 function drawFold() {
   const [c, g] = webbing(512, 512)
-  stitch(g, [[90, 90], [422, 90], [422, 422], [90, 422], [90, 90]])
-  stitch(g, [[90, 90], [422, 422]])
-  stitch(g, [[422, 90], [90, 422]])
+  stitch(g, [
+    [90, 90],
+    [422, 90],
+    [422, 422],
+    [90, 422],
+    [90, 90],
+  ])
+  stitch(g, [
+    [90, 90],
+    [422, 422],
+  ])
+  stitch(g, [
+    [422, 90],
+    [90, 422],
+  ])
   return toTexture(c)
 }
 
@@ -316,13 +348,30 @@ function drawStudio() {
   }
   // Around the room. Both ends are the same, so the seam doesn't show.
   fill(w, 0, [
-    [0, '#8a8a8a'], [0.08, '#3a3a3a'], [0.17, '#1c1c1c'], [0.33, '#1c1c1c'], [0.42, '#3a3a3a'], [0.5, '#7c7c7c'], [0.58, '#7c7c7c'],
-    [0.66, '#4a4a4a'], [0.7, '#222222'], [0.75, '#161616'], [0.8, '#3c3c3c'], [0.85, '#ffffff'], [0.93, '#ffffff'], [1, '#8a8a8a'],
+    [0, '#8a8a8a'],
+    [0.08, '#3a3a3a'],
+    [0.17, '#1c1c1c'],
+    [0.33, '#1c1c1c'],
+    [0.42, '#3a3a3a'],
+    [0.5, '#7c7c7c'],
+    [0.58, '#7c7c7c'],
+    [0.66, '#4a4a4a'],
+    [0.7, '#222222'],
+    [0.75, '#161616'],
+    [0.8, '#3c3c3c'],
+    [0.85, '#ffffff'],
+    [0.93, '#ffffff'],
+    [1, '#8a8a8a'],
   ])
   // Bright ceiling, a horizon and a dark floor that lifts again right below
   fill(0, h, [
-    [0, 'rgb(255 255 255 / 0.95)'], [0.2, 'rgb(255 255 255 / 0.5)'], [0.38, 'rgb(255 255 255 / 0)'], [0.52, 'rgb(13 13 13 / 0.05)'],
-    [0.6, 'rgb(13 13 13 / 0.55)'], [0.8, 'rgb(13 13 13 / 0.45)'], [1, 'rgb(155 155 155 / 0.6)'],
+    [0, 'rgb(255 255 255 / 0.95)'],
+    [0.2, 'rgb(255 255 255 / 0.5)'],
+    [0.38, 'rgb(255 255 255 / 0)'],
+    [0.52, 'rgb(13 13 13 / 0.05)'],
+    [0.6, 'rgb(13 13 13 / 0.55)'],
+    [0.8, 'rgb(13 13 13 / 0.45)'],
+    [1, 'rgb(155 155 155 / 0.6)'],
   ])
   const t = toTexture(c)
   t.mapping = EquirectangularReflectionMapping
@@ -363,8 +412,21 @@ function drawWear() {
 function drawSides() {
   const [c, g] = canvas(1024, 4)
   const wrap = g.createLinearGradient(0, 0, 1024, 0)
-  ;[[0, 255], [0.1, 235], [0.17, 200], [0.25, 178], [0.33, 200], [0.4, 240], [0.5, 255], [0.6, 235], [0.67, 200], [0.75, 178], [0.83, 200], [0.9, 240], [1, 255]]
-    .forEach(([p, v]) => wrap.addColorStop(p, `rgb(${v} ${v} ${v})`))
+  ;[
+    [0, 255],
+    [0.1, 235],
+    [0.17, 200],
+    [0.25, 178],
+    [0.33, 200],
+    [0.4, 240],
+    [0.5, 255],
+    [0.6, 235],
+    [0.67, 200],
+    [0.75, 178],
+    [0.83, 200],
+    [0.9, 240],
+    [1, 255],
+  ].forEach(([p, v]) => wrap.addColorStop(p, `rgb(${v} ${v} ${v})`))
   g.fillStyle = wrap
   g.fillRect(0, 0, 1024, 4)
   return toTexture(c)
@@ -373,18 +435,19 @@ function drawSides() {
 function loadImage(src) {
   const img = new Image()
   img.src = src
-  return img.decode().then(() => img, () => null)
+  return img.decode().then(
+    () => img,
+    () => null,
+  )
 }
 
 // Waits for the fonts too, so the drawings can use them.
 async function loadLogo() {
-  const text = Object.values(profile).filter((v) => typeof v === 'string').join('')
+  const text = Object.values(profile)
+    .filter((v) => typeof v === 'string')
+    .join('')
   const sample = text + text.toUpperCase()
-  const [logo] = await Promise.all([
-    loadImage('/logo.svg'),
-    document.fonts.load(display(100), sample).catch(() => {}),
-    document.fonts.load(mono(100), sample).catch(() => {}),
-  ])
+  const [logo] = await Promise.all([loadImage('/logo.svg'), document.fonts.load(display(100), sample).catch(() => {}), document.fonts.load(mono(100), sample).catch(() => {})])
   return logo
 }
 

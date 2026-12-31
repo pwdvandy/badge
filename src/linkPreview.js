@@ -24,7 +24,11 @@ function step(s, dt) {
   s.at = s.to + (off + c) * decay
   s.v = (s.v - s.speed * c) * decay
 }
-const snapToTarget = () => [x, y, w, h].forEach((s) => { s.at = s.to; s.v = 0 })
+const snapToTarget = () =>
+  [x, y, w, h].forEach((s) => {
+    s.at = s.to
+    s.v = 0
+  })
 
 let shownUrl
 let frame

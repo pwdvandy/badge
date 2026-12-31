@@ -6,8 +6,12 @@
   background: #000000;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; }
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
 
 main {
   position: relative;
@@ -15,10 +19,17 @@ main {
   overflow: hidden;
 }
 
-#root { height: 100%; }
-canvas { touch-action: none; }
+#root {
+  height: 100%;
+}
+canvas {
+  touch-action: none;
+}
 
-:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
 
 .details {
   position: absolute;
@@ -31,10 +42,25 @@ canvas { touch-action: none; }
   border-radius: 20px;
   background: #000000;
 }
-.details:not(.visible, :focus-within) { clip-path: inset(50%); pointer-events: none; }
-.details h1 { margin: 0; font-size: 24px; }
-.details ul { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
-.details a { color: var(--text); }
+.details:not(.visible, :focus-within) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.details h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.details ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.details a {
+  color: var(--text);
+}
 
 /* Flat card in the middle, for when the 3D one can't load */
 .flat {
@@ -68,20 +94,37 @@ canvas { touch-action: none; }
   background: #000000;
   transform: translate(-50%, -50%);
 }
-.flat canvas, .flat-card::after { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15); }
-.flat a { position: absolute; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.flat canvas,
+.flat-card::after {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.15);
+}
+.flat a {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
 /* Lights up the drawn circle, which is smaller than the link */
-.flat a:active { background: radial-gradient(closest-side, rgb(255 255 255 / 0.25) 78%, transparent 78%); }
+.flat a:active {
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.25) 78%, transparent 78%);
+}
 .flat p {
   max-width: 560px;
   margin: 0;
   padding: 8px 14px;
-  font: 500 13px/1.6 'Geist Mono Variable', ui-monospace, monospace;
+  font:
+    500 13px/1.6 'Geist Mono Variable',
+    ui-monospace,
+    monospace;
   color: #c4c4c4;
   text-align: center;
   text-wrap: balance;
 }
-.flat mark { background: none; color: var(--text); font-weight: 700; }
+.flat mark {
+  background: none;
+  color: var(--text);
+  font-weight: 700;
+}
 
 .link-preview {
   --radius: 16px;
@@ -93,7 +136,9 @@ canvas { touch-action: none; }
   overflow: hidden;
   border-radius: var(--radius);
   background: #0a0a0a;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 12px 32px rgb(0 0 0 / 0.6);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.18),
+    0 12px 32px rgb(0 0 0 / 0.6);
   opacity: 0;
   pointer-events: none;
 }
@@ -115,6 +160,23 @@ canvas { touch-action: none; }
   border-radius: calc(var(--radius) - var(--padding));
   background: #242424;
 }
-.link-preview p { margin: 0; padding: 10px 8px 6px; font-size: 14px; line-height: 1.35; }
-.link-preview b, .link-preview span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.link-preview span { font: 500 12px/1.4 'Geist Mono Variable', ui-monospace, monospace; color: #c4c4c4; }
+.link-preview p {
+  margin: 0;
+  padding: 10px 8px 6px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.link-preview b,
+.link-preview span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.link-preview span {
+  font:
+    500 12px/1.4 'Geist Mono Variable',
+    ui-monospace,
+    monospace;
+  color: #c4c4c4;
+}

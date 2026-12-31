@@ -66,7 +66,9 @@ const preload = {
   transformIndexHtml: {
     order: 'post',
     handler(html, { bundle }) {
-      const files = Object.keys(bundle).map((f) => `/${f}`).filter((f) => !html.includes(f))
+      const files = Object.keys(bundle)
+        .map((f) => `/${f}`)
+        .filter((f) => !html.includes(f))
       return [
         // Every script except the flat card, which most visitors never need
         ...files.filter((f) => f.endsWith('.js') && !f.includes('FlatCard')).map((f) => link('modulepreload', f, { crossorigin: true })),

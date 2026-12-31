@@ -29,5 +29,8 @@ test('strap keeps its length, stays out of the card and hangs straight', () => {
       assert(!(Math.abs(p.x) < 1 && y > -2 && y < -0.15 && Math.abs(p.z) < 0.03), `inside the card at frame ${i}`)
     })
   }
-  assert(strap.points.every((p) => Math.abs(p.z) < 0.08), 'hangs straight when taut')
+  assert(
+    strap.points.every((p) => Math.abs(p.z) < 0.08),
+    'hangs straight when taut',
+  )
 })

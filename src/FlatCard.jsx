@@ -8,7 +8,11 @@ export default function FlatCard() {
   return (
     <div className="flat">
       <div className="flat-card" aria-hidden="true">
-        <div ref={(el) => { el?.replaceChildren(face) }} />
+        <div
+          ref={(el) => {
+            el?.replaceChildren(face)
+          }}
+        />
         {/* Mouse and touch only. Keyboards and screen readers get the links in the HTML. */}
         {links.map((l) => (
           <a

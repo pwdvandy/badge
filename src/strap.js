@@ -50,7 +50,9 @@ function step({ points, prev, speed, wide, rest }, dt, start, out, side, end, bo
     // The sewn end is stiff, so the strap leaves it nearly straight
     points[1].lerp(d.copy(start).addScaledVector(out, rest), 0.15)
     for (let i = 1; i < N; i++) {
-      d.addVectors(points[i - 1], points[i + 1]).multiplyScalar(0.5).sub(points[i])
+      d.addVectors(points[i - 1], points[i + 1])
+        .multiplyScalar(0.5)
+        .sub(points[i])
       const edgewise = d.dot(wide[i])
       points[i].addScaledVector(d, 0.015).addScaledVector(wide[i], edgewise * 0.06)
     }
@@ -81,7 +83,10 @@ function step({ points, prev, speed, wide, rest }, dt, start, out, side, end, bo
   wide[0].copy(side)
   for (let i = 1; i <= N; i++) {
     d.subVectors(points[Math.min(N, i + 1)], points[i - 1]).normalize()
-    wide[i].copy(wide[i - 1]).addScaledVector(d, -wide[i - 1].dot(d)).normalize()
+    wide[i]
+      .copy(wide[i - 1])
+      .addScaledVector(d, -wide[i - 1].dot(d))
+      .normalize()
   }
 }
 
